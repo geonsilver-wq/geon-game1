@@ -17,6 +17,13 @@
     overflow: hidden;
   }
   #wrap { position: relative; }
+  #soundToggle {
+    position: absolute; top: 8px; right: 8px; z-index: 20;
+    background: rgba(42,47,69,0.85); border: 1px solid #444c6b; color: #eaeaf0;
+    border-radius: 8px; width: 40px; height: 34px; font-size: 16px; cursor: pointer;
+    line-height: 1; transition: background .15s;
+  }
+  #soundToggle:hover { background: #39405e; }
   canvas {
     background: #1b1e2b;
     border: 2px solid #333a52;
@@ -60,13 +67,46 @@
   .btn.map { padding: 8px 18px; font-size: 15px; }
   .btn.map.sel { background: #66d9a0; color: #123; }
   .btn.map.sel:hover { background: #7fe6b3; }
+  .btn.rand { padding: 6px 14px; font-size: 13px; }
+  .btn.disabled, .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn.disabled:hover, .btn:disabled:hover { background: #3d5afe; transform: none; }
+
+  /* 턴제 단일 선택 바 + 스킬 정보 패널 */
+  .turnbar { font-size: 16px; font-weight: bold; padding: 6px 18px; border-radius: 8px; margin-bottom: 8px; }
+  .turnbar.t1 { background: #20335e; color: #8ec5ff; }
+  .turnbar.t2 { background: #5e2028; color: #ffb0b0; }
+  .turnbar.done { background: #20452f; color: #9be3b0; }
+  .pickRow { display: flex; gap: 14px; margin-bottom: 10px; }
+  .pickTag { font-size: 13px; padding: 4px 12px; border-radius: 6px; background: #20243550; border: 1px solid #333a52; }
+  .pickTag.p1 { color: #8ec5ff; }
+  .pickTag.p2 { color: #ffb0b0; }
+  .selectMain { display: flex; gap: 18px; align-items: flex-start; }
+  .selectMain .cards { width: 300px; max-height: 252px; overflow-y: auto; padding-right: 4px; }
+  .card.taken { opacity: 0.5; cursor: not-allowed; }
+  .card.taken.p1 { border-color: #3d6ab0; }
+  .card.taken.p2 { border-color: #b04a4a; }
+  .badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+  .badge.p1 { background: #3d6ab0; color: #fff; }
+  .badge.p2 { background: #b04a4a; color: #fff; }
+  .detail { width: 300px; text-align: left; background: #181b28; border: 1px solid #333a52;
+            border-radius: 8px; padding: 12px 14px; max-height: 252px; overflow-y: auto; }
+  .detail .d-head { font-size: 18px; margin-bottom: 4px; }
+  .detail .d-sub { font-size: 12px; color: #9aa0b5; margin-bottom: 6px; line-height: 1.5; }
+  .detail .d-stats, .detail .d-basic { font-size: 12px; color: #c3c7d6; margin-bottom: 4px; }
+  .detail .skills { margin-top: 8px; display: flex; flex-direction: column; gap: 9px; }
+  .detail .skill { display: flex; gap: 8px; align-items: flex-start; }
+  .detail .sk-key { flex: 0 0 auto; background: #2a2f45; border: 1px solid #444c6b; border-radius: 4px;
+                    padding: 2px 8px; font-size: 12px; font-weight: bold; }
+  .detail .sk-name { font-size: 14px; font-weight: bold; }
+  .detail .sk-desc { font-size: 12px; color: #9aa0b5; line-height: 1.4; }
+  .detail .sk-stat { font-size: 11px; color: #7f86a0; margin-top: 1px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
   /* 캐릭터 선택 카드 */
   .selectCols { display: flex; gap: 40px; margin: 16px 0; }
   .col { min-width: 260px; }
   .col h3 { margin-bottom: 10px; font-size: 18px; }
-  .cards { display: flex; flex-direction: column; gap: 8px; }
+  .cards { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; padding-right: 4px; }
   .card {
     border: 2px solid #333a52;
     border-radius: 8px;
@@ -106,6 +146,7 @@
       <button class="btn ghost map" data-map="0">기본 도장</button>
       <button class="btn ghost map" data-map="1">석양 사막</button>
       <button class="btn ghost map" data-map="2">달밤 설원</button>
+      <button class="btn ghost map" data-map="3">평지</button>
     </div>
     <div class="row" style="margin-top:14px;">
       <button class="btn" data-mode="cpu">1P vs 컴퓨터</button>
@@ -120,18 +161,19 @@
   <!-- 캐릭터 선택 -->
   <div id="selectScreen" class="overlay hidden">
     <h2>캐릭터 선택</h2>
-    <div class="selectCols">
-      <div class="col">
-        <h3 style="color:#6ea8ff;">1P</h3>
-        <div class="cards" id="cardsP1"></div>
-      </div>
-      <div class="col">
-        <h3 style="color:#ff8a8a;" id="p2label">2P</h3>
-        <div class="cards" id="cardsP2"></div>
-      </div>
+    <div id="turnIndicator" class="turnbar"></div>
+    <div class="pickRow">
+      <span id="p1pick" class="pickTag p1">1P: -</span>
+      <span id="p2pick" class="pickTag p2">2P: -</span>
+    </div>
+    <div class="selectMain">
+      <div class="cards" id="cardsAll"></div>
+      <div class="detail" id="charDetail"></div>
     </div>
     <div class="row">
       <button class="btn ghost" id="backBtn">뒤로</button>
+      <button class="btn ghost rand" id="randPick">🎲 랜덤</button>
+      <button class="btn ghost" id="resetPick">다시 선택</button>
       <button class="btn" id="startBtn">대전 시작!</button>
     </div>
   </div>
@@ -140,8 +182,12 @@
   <div id="resultScreen" class="overlay hidden">
     <h2 id="resultTitle"></h2>
     <p class="small" id="resultScore"></p>
+    <p class="small" id="resultFinish"></p>
     <div class="row" id="resultButtons"></div>
   </div>
+
+  <!-- 음소거 토글 -->
+  <button id="soundToggle" title="소리 켜기/끄기">🔊</button>
 </div>
 
 <script>
@@ -153,6 +199,8 @@
      'dash'       : 앞으로 돌진하며 때리는 근접기
      'aoe'        : 자기 주변 원형 범위 공격
    ========================================================================= */
+const SCALE = 0.8;   // 전체 축소 비율 — 캐릭터/구조물 크기와 이동·점프·스킬 수치에 일괄 적용
+
 const CHARACTERS = [
   {
     id: 'blaze',
@@ -200,11 +248,11 @@ const CHARACTERS = [
     jumpPower: 12,
     basic: { name: '바위 주먹', damage: 12, reach: 100, cooldown: 480 },
     skills: [
-      { name: '바위 던지기', type: 'projectile', damage: 18, cooldown: 2600, manaCost: 18,
+      { name: '바위 던지기', type: 'projectile', damage: 15, cooldown: 2600, manaCost: 18,
         projSpeed: 6, projW: 30, projH: 26, color: '#8d6e3a' },
-      { name: '강철 돌진', type: 'dash', damage: 26, cooldown: 4500, manaCost: 28,
+      { name: '강철 돌진', type: 'dash', damage: 21, cooldown: 4500, manaCost: 28,
         dashDist: 170, reach: 70, color: '#b0b0b0' },
-      { name: '대지 강타', type: 'aoe', damage: 32, cooldown: 8500, manaCost: 44,
+      { name: '대지 강타', type: 'aoe', damage: 25, cooldown: 8500, manaCost: 44,
         radius: 165, color: '#7d5a2a', slow: 900 },
     ],
   },
@@ -213,12 +261,12 @@ const CHARACTERS = [
     name: '샤드',
     color: '#9b59b6',
     desc: '그림자 · 암살자형. 체력 낮지만 빠르고 연타에 강함',
-    maxHp: 76,
+    maxHp: 80,
     speed: 5.5,
     jumpPower: 17,
     basic: { name: '단검', damage: 6, reach: 84, cooldown: 260 },
     skills: [
-      { name: '표창', type: 'projectile', damage: 10, cooldown: 1100, manaCost: 10,
+      { name: '표창', type: 'projectile', damage: 10, cooldown: 600, manaCost: 10,
         projSpeed: 14, projW: 20, projH: 8, color: '#c39bd3' },
       { name: '그림자 베기', type: 'dash', damage: 18, cooldown: 3400, manaCost: 22,
         dashDist: 200, reach: 60, color: '#8e44ad' },
@@ -237,9 +285,9 @@ const CHARACTERS = [
     basic: { name: '빛의 지팡이', damage: 8, reach: 92, cooldown: 360 },
     skills: [
       // 회복: 자신 체력을 즉시 회복
-      { name: '치유', type: 'heal', amount: 28, cooldown: 7000, manaCost: 38, color: '#7bed9f' },
+      { name: '치유', type: 'heal', amount: 18, cooldown: 7000, manaCost: 38, color: '#7bed9f' },
       // 보호막: 일정 시간 피해 흡수
-      { name: '수호막', type: 'shield', amount: 30, duration: 5000, cooldown: 9000, manaCost: 45, color: '#ffe98a' },
+      { name: '수호막', type: 'shield', amount: 30, duration: 2500, cooldown: 9000, manaCost: 45, color: '#ffe98a' },
       // 광선: 정면 즉발 관통 광선
       { name: '성스러운 빛', type: 'beam', damage: 20, range: 540, thickness: 22, cooldown: 4500, manaCost: 28, color: '#fff4b0' },
     ],
@@ -257,7 +305,7 @@ const CHARACTERS = [
       // 함정: 바닥에 설치, 상대가 밟으면 발동(피해+둔화)
       { name: '독 함정', type: 'trap', damage: 20, slow: 1200, life: 10000, cooldown: 5500, manaCost: 30, color: '#55efc4' },
       // 순간이동: 상대 뒤로 이동하며 기습 타격
-      { name: '그림자 도약', type: 'teleport', damage: 12, offset: 78, cooldown: 4200, manaCost: 26, color: '#1abc9c' },
+      { name: '그림자 도약', type: 'teleport', damage: 16, offset: 78, cooldown: 4200, manaCost: 26, color: '#1abc9c' },
       // 다연발: 부채꼴로 독침 3발 발사
       { name: '독침 난사', type: 'multishot', count: 3, spread: 3.2, damage: 9, cooldown: 2800, manaCost: 18,
         projSpeed: 11, projW: 18, projH: 8, color: '#00cec9' },
@@ -296,13 +344,248 @@ const CHARACTERS = [
       // 반격 태세: 짧은 시간 안에 맞으면 피해 무효 + 강한 반격
       { name: '반격 태세', type: 'counter', window: 900, counterDamage: 26, cooldown: 6000, manaCost: 32, color: '#e74c3c' },
       // 회전 베기: 주변을 근접 원형으로 벰
-      { name: '회전 베기', type: 'spin', damage: 20, radius: 115, cooldown: 4000, manaCost: 24, color: '#dfe6e9' },
+      { name: '회전 베기', type: 'spin', damage: 15, radius: 115, cooldown: 4000, manaCost: 24, color: '#dfe6e9' },
       // 대지 가르기: 앞으로 나아가는 검기 파동
       { name: '대지 가르기', type: 'projectile', damage: 16, cooldown: 3500, manaCost: 22,
         projSpeed: 8, projW: 30, projH: 24, color: '#95a5a6' },
     ],
   },
+  {
+    id: 'bullet',
+    name: '블릿',
+    color: '#d4a017',
+    desc: '탄환 · 총잡이형. 빠른 연발과 관통탄으로 원거리를 압박',
+    maxHp: 86,
+    speed: 4.6,
+    jumpPower: 15,
+    basic: { name: '권총', damage: 8, reach: 90, cooldown: 300 },
+    skills: [
+      // 속사: 정면으로 빠른 총알 여러 발
+      { name: '속사', type: 'multishot', count: 4, spread: 1.4, damage: 6, cooldown: 1500, manaCost: 14,
+        projSpeed: 15, projW: 18, projH: 7, color: '#ffe08a' },
+      // 관통탄: 상대를 뚫는 고속 탄
+      { name: '관통탄', type: 'projectile', pierce: true, damage: 16, cooldown: 3200, manaCost: 22,
+        projSpeed: 17, projW: 34, projH: 8, color: '#ffcf5a' },
+      // 집중 사격: 정면 즉발 히트스캔(빔)
+      { name: '집중 사격', type: 'beam', damage: 24, range: 600, thickness: 18, cooldown: 5200, manaCost: 34, color: '#fff1b0' },
+    ],
+  },
+  {
+    id: 'arcana',
+    name: '아르카나',
+    color: '#6c5ce7',
+    desc: '비전 · 마법사형. 룬 지대·궤도 오브·특이점으로 공간을 지배',
+    maxHp: 84,
+    speed: 4.2,
+    jumpPower: 14,
+    basic: { name: '마력 탄', damage: 8, reach: 90, cooldown: 340 },
+    skills: [
+      // 룬 지대: 바닥에 장판 설치 → 안에 있으면 주기적으로 피해+둔화
+      { name: '룬 지대', type: 'field', damage: 6, slow: 700, tick: 480, w: 130, h: 100,
+        life: 4200, cooldown: 6000, manaCost: 30, color: '#7d5fff' },
+      // 비전 오브: 내 주위를 도는 구체 3개가 접촉 시 반복 피해
+      { name: '비전 오브', type: 'orbit', count: 3, radius: 74, damage: 8, tick: 420,
+        life: 5000, cooldown: 7500, manaCost: 34, color: '#a29bfe' },
+      // 특이점: 상대를 한 점으로 끌어당겼다가 소멸 시 폭발
+      { name: '특이점', type: 'blackhole', radius: 155, pull: 2.4, damage: 24,
+        life: 1800, cooldown: 8500, manaCost: 44, color: '#6c5ce7' },
+    ],
+  },
+  {
+    id: 'phantom',
+    name: '팬텀',
+    color: '#b0c4de',
+    desc: '유령 · 통과형. 벽을 넘나들며 벽을 뚫는 원혼으로 견제(피해는 약함)',
+    maxHp: 78,
+    speed: 4.8,
+    jumpPower: 16,
+    noClip: true,                 // 구조물(벽·발판)을 통과함
+    basic: { name: '유령 손길', damage: 5, reach: 84, cooldown: 280 },
+    skills: [
+      // 혼령탄: 벽을 통과하는 약한 원거리탄(빠름)
+      { name: '혼령탄', type: 'projectile', damage: 8, cooldown: 1100, manaCost: 10,
+        projSpeed: 12, projW: 22, projH: 14, color: '#d6e4ff' },
+      // 저주 파동: 벽을 통과하는 느린 큰 파동(둔화)
+      { name: '저주 파동', type: 'projectile', damage: 9, slow: 1300, cooldown: 3600, manaCost: 22,
+        projSpeed: 7, projW: 34, projH: 28, color: '#9fb3d1' },
+      // 원혼 다발: 벽을 통과하는 부채꼴 3발
+      { name: '원혼 다발', type: 'multishot', count: 3, spread: 3, damage: 7, cooldown: 3000, manaCost: 20,
+        projSpeed: 11, projW: 18, projH: 10, color: '#c8d6ef' },
+    ],
+  },
+  {
+    id: 'volt',
+    name: '볼트',
+    color: '#ffe74c',
+    desc: '뇌전 · 기동형. 순간 히트스캔과 돌진으로 몰아치는 고기동 전사',
+    maxHp: 90,
+    speed: 5.2,
+    jumpPower: 16,
+    basic: { name: '전격 타', damage: 8, reach: 90, cooldown: 320 },
+    skills: [
+      // 체인 라이트닝: 정면 즉발 히트스캔(둔화)
+      { name: '체인 라이트닝', type: 'beam', damage: 16, range: 520, thickness: 20, slow: 600, cooldown: 3000, manaCost: 22, color: '#fff27a' },
+      // 플라즈마 대시: 앞으로 돌진하며 강타
+      { name: '플라즈마 대시', type: 'dash', damage: 20, dashDist: 190, reach: 65, cooldown: 3800, manaCost: 26, color: '#ffd93b' },
+      // 전격 사슬: 정면 즉발 — 명중 시 상대를 내 앞으로 끌어당겨 감전(둔화)
+      { name: '전격 사슬', type: 'hook', damage: 22, range: 380, slow: 1000, cooldown: 6500, manaCost: 38, color: '#fff27a' },
+    ],
+  },
+  {
+    id: 'terra',
+    name: '테라',
+    color: '#b07a3a',
+    desc: '땅 · 요새형. 암벽·지진·융기로 전장을 통제하는 대지의 수호자',
+    maxHp: 120,
+    speed: 3.6,
+    jumpPower: 12,
+    basic: { name: '대지 강타', damage: 11, reach: 100, cooldown: 460 },
+    skills: [
+      // 암벽: 정면에 일정 시간 유지되는 단단한 장벽 설치(이동·발사체 차단)
+      { name: '암벽', type: 'wall', w: 26, h: 118, life: 5000, cooldown: 6000, manaCost: 30, color: '#8a5a2a' },
+      // 지진: 땅에 서 있는 상대에게 광역 충격 — 피해 + 속박(점프로 회피)
+      { name: '지진', type: 'quake', damage: 20, range: 620, root: 900, cooldown: 5200, manaCost: 32, color: '#c48a4a' },
+      // 융기: 상대 발밑에서 돌기둥이 솟아 띄우며 강타
+      { name: '융기', type: 'launch', damage: 22, launch: 16, cooldown: 6500, manaCost: 36, color: '#a0703c' },
+    ],
+  },
+  {
+    id: 'tide',
+    name: '티데',
+    color: '#2e86c1',
+    desc: '물 · 유동형. 해일로 밀어내고 물살로 흡수하며 거품으로 가둠',
+    maxHp: 92,
+    speed: 4.4,
+    jumpPower: 15,
+    basic: { name: '물채찍', damage: 8, reach: 94, cooldown: 340 },
+    skills: [
+      // 해일: 크게 전진하는 물살 — 피해 + 강하게 밀어냄
+      { name: '해일', type: 'wave', damage: 14, knock: 22, projSpeed: 7, projW: 46, projH: 42, slow: 500, cooldown: 4500, manaCost: 26, color: '#5dade2' },
+      // 흡수의 물살: 명중 시 시전자 체력 회복(흡혈)
+      { name: '흡수의 물살', type: 'drain', damage: 12, drain: 0.7, projSpeed: 11, projW: 26, projH: 16, cooldown: 3800, manaCost: 24, color: '#7fb3d5' },
+      // 거품 감옥: 상대를 물거품에 가둬 일정 시간 이동 불가(속박)
+      { name: '거품 감옥', type: 'root', damage: 8, duration: 1300, range: 360, cooldown: 7000, manaCost: 32, color: '#aed6f1' },
+    ],
+  },
+  {
+    id: 'flora',
+    name: '플로라',
+    color: '#79d840',
+    desc: '풀 · 잠식형. 독포자로 갉아먹고 재생으로 버티며 가시로 되받아침',
+    maxHp: 88,
+    speed: 4.2,
+    jumpPower: 14,
+    basic: { name: '가시 채찍', damage: 8, reach: 96, cooldown: 360 },
+    skills: [
+      // 독포자: 상대에게 지속 독 피해(도트) 부여
+      { name: '독포자', type: 'dot', damage: 2, duration: 4000, range: 400, cooldown: 5000, manaCost: 26, color: '#a3e635' },
+      // 재생의 씨앗: 일정 시간 체력을 서서히 회복(힐오버타임)
+      { name: '재생의 씨앗', type: 'regen', amount: 2, duration: 5000, cooldown: 8000, manaCost: 34, color: '#7bed57' },
+      // 가시 갑옷: 일정 시간 받은 피해의 일부를 반사
+      { name: '가시 갑옷', type: 'thorns', reflect: 0.6, duration: 3000, cooldown: 11000, manaCost: 36, color: '#4caf50' },
+    ],
+  },
+  {
+    id: 'zephyr',
+    name: '제피르',
+    color: '#c3e8ff',
+    desc: '바람 · 폭풍형. 회오리로 띄우고 돌풍으로 날리며 상승기류로 제압',
+    maxHp: 82,
+    speed: 5.4,
+    jumpPower: 17,
+    basic: { name: '바람칼', damage: 7, reach: 92, cooldown: 300 },
+    skills: [
+      // 회오리: 느리게 나아가며 여러 번 때리고 띄우는 관통 소용돌이
+      { name: '회오리', type: 'tornado', damage: 6, projSpeed: 3, projW: 38, projH: 64, slow: 500, lift: 6, hitCd: 200, life: 2200, cooldown: 5000, manaCost: 30, color: '#d6eaf8' },
+      // 돌풍: 상대를 멀리 날려버리는 바람 파동
+      { name: '돌풍', type: 'gust', damage: 10, knock: 26, projSpeed: 13, projW: 30, projH: 34, cooldown: 3600, manaCost: 22, color: '#aed6f1' },
+      // 상승기류: 상대를 크게 띄워 올림
+      { name: '상승기류', type: 'launch', damage: 12, launch: 19, cooldown: 6000, manaCost: 32, color: '#eaf2f8' },
+    ],
+  },
+  {
+    id: 'deus',
+    name: '데우스',
+    color: '#ffcc33',
+    desc: '신 · 심판형. 하늘의 낙뢰와 무적, 신위로 상대를 제압하는 절대자',
+    maxHp: 104,
+    speed: 4.0,
+    jumpPower: 14,
+    basic: { name: '신위', damage: 9, reach: 96, cooldown: 360 },
+    skills: [
+      // 천벌: 상대 위치에 예고 후 하늘에서 낙뢰 — 제자리에 있으면 큰 피해(신규)
+      { name: '천벌', type: 'smite', damage: 20, delay: 520, w: 48, cooldown: 5500, manaCost: 34, color: '#ffe066' },
+      // 신성 가호: 짧은 시간 모든 피해를 무효화(완전 무적)(신규)
+      { name: '신성 가호', type: 'invuln', duration: 1600, cooldown: 9000, manaCost: 42, color: '#fff2c0' },
+      // 신의 권능: 상대를 기절시켜 이동·행동 불가로 만들며 피해(신규)
+      { name: '신의 권능', type: 'stun', damage: 14, duration: 1200, range: 520, cooldown: 7000, manaCost: 36, color: '#ffd94a' },
+    ],
+  },
+  {
+    id: 'rex',
+    name: '렉스',
+    color: '#c0397b',
+    desc: '왕 · 통솔형. 근위병을 부리고 군기로 사기를 올리며 세금을 걷는다',
+    maxHp: 112,
+    speed: 3.8,
+    jumpPower: 13,
+    basic: { name: '왕홀 강타', damage: 11, reach: 98, cooldown: 420 },
+    skills: [
+      // 근위 기사: 상대에게 돌진해 근접 공격하는 아군 소환수(신규)
+      { name: '근위 기사', type: 'summon', kind: 'melee', count: 1, dmg: 9, moveSpeed: 3.4, reach: 56,
+        atkCd: 800, life: 6000, w: 34, h: 46, cooldown: 7000, manaCost: 36, color: '#d98cae' },
+      // 왕의 군기: 설치 시 자신은 가속, 범위 내 적은 둔화(오라)(신규)
+      { name: '왕의 군기', type: 'banner', radius: 190, life: 6000, cooldown: 8000, manaCost: 34, color: '#e8b3cc' },
+      // 징세: 명중 시 상대의 마나를 빼앗아 자신이 흡수(신규)
+      { name: '징세', type: 'tax', damage: 12, manaSteal: 30, projSpeed: 11, projW: 24, projH: 18, cooldown: 5000, manaCost: 18, color: '#e0559b' },
+    ],
+  },
+  {
+    id: 'evoke',
+    name: '에보크',
+    color: '#3fbf9f',
+    desc: '소환사 · 군세형. 무리·포탑·골렘을 불러내 물량으로 압도한다',
+    maxHp: 88,
+    speed: 4.2,
+    jumpPower: 14,
+    basic: { name: '소환 지팡이', damage: 7, reach: 90, cooldown: 340 },
+    skills: [
+      // 야수 무리: 빠르게 돌진하는 약한 근접 소환수 2마리(신규)
+      { name: '야수 무리', type: 'summon', kind: 'melee', count: 2, dmg: 2, moveSpeed: 4.4, reach: 50,
+        atkCd: 700, life: 5000, w: 28, h: 30, cooldown: 8000, manaCost: 32, color: '#7fe0c8' },
+      // 수정 포탑: 제자리에서 상대에게 자동으로 발사체를 쏘는 고정 포탑(신규)
+      { name: '수정 포탑', type: 'summon', kind: 'turret', count: 1, dmg: 7, shootCd: 1000,
+        projSpeed: 9, projW: 20, projH: 12, life: 6000, w: 30, h: 42, cooldown: 7000, manaCost: 34, color: '#48c9b0' },
+      // 수호 골렘: 느리지만 튼튼하고 강하게 때리는 대형 근접 소환수(신규)
+      { name: '수호 골렘', type: 'summon', kind: 'melee', count: 1, dmg: 9, moveSpeed: 2.6, reach: 62,
+        atkCd: 1100, life: 7000, w: 48, h: 56, cooldown: 9000, manaCost: 44, color: '#1e8f79' },
+    ],
+  },
+  {
+    id: 'hex',
+    name: '헥스',
+    color: '#7d3cad',
+    desc: '흑마법사 · 저주형. 약화·생명 흡수·금단의 계약으로 서서히 잠식',
+    maxHp: 90,
+    speed: 4.2,
+    jumpPower: 14,
+    basic: { name: '어둠의 손', damage: 8, reach: 92, cooldown: 340 },
+    skills: [
+      // 약화의 저주: 일정 시간 상대가 받는 모든 피해를 증폭(신규)
+      { name: '약화의 저주', type: 'curse', amp: 1.4, duration: 5000, range: 470, cooldown: 6000, manaCost: 28, color: '#9b59d0' },
+      // 생명 흡수: 상대에게 지속 피해를 주고 그만큼 자신을 회복(신규 흡혈 도트)
+      { name: '생명 흡수', type: 'leech', damage: 3, heal: 3, duration: 3500, tick: 500, range: 450, cooldown: 6500, manaCost: 30, color: '#8e44ad' },
+      // 금단의 계약: 자신의 체력을 대가로 상대에게 막대한 암흑 폭발(신규)
+      { name: '금단의 계약', type: 'sacrifice', cost: 20, damage: 28, radius: 155, cooldown: 10500, manaCost: 30, color: '#5b2c6f' },
+    ],
+  },
 ];
+
+/* 밸런스: 모든 캐릭터의 스킬 쿨타임을 일괄 +1초 (기본공격 제외) */
+CHARACTERS.forEach(c => c.skills.forEach(s => { s.cooldown += 1000; }));
+
+/* 밸런스: 모든 캐릭터의 체력 +200, 최대 마나 +100 */
+CHARACTERS.forEach(c => { c.maxHp += 200; c.maxMana = (c.maxMana || 100) + 100; });
 
 /* =========================== 조작키 매핑 =========================== */
 // e.code(물리적 키 위치)를 사용 → 한/영 입력기 상태와 무관하게 동작
@@ -332,7 +615,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const GROUND_Y = H - 70;        // 바닥 높이
-const GRAVITY = 0.7;
+const GRAVITY = 0.7 * SCALE;   // 점프력도 SCALE 배 → 점프 높이는 비례 축소, 체공 시간은 유지
 const WINS_NEEDED = 2;          // 3판 2선승
 
 /* =========================== 맵(스테이지) ===========================
@@ -350,6 +633,8 @@ const MAPS = [
       { x: W / 2 + 96, y: GROUND_Y - 56, w: 42, h: 56 },    // 우 계단 상자
       { x: 150, y: GROUND_Y - 96, w: 108, h: 16 },          // 좌 외곽 발판
       { x: W - 258, y: GROUND_Y - 96, w: 108, h: 16 },      // 우 외곽 발판
+      { x: W / 2 - 70, y: GROUND_Y - 190, w: 140, h: 14 },  // 최상단 중앙 발판(추가)
+      { x: 60, y: GROUND_Y - 44, w: 40, h: 44 },            // 좌 구석 엄폐 상자(추가)
     ] },
   { name: '석양 사막', sky: ['#3d2f63', '#ef9a5c'], ground: '#c8975a', groundLine: '#e6c089', deco: 'sun',
     structColor: '#9c6b3f',
@@ -360,6 +645,8 @@ const MAPS = [
       { x: 480, y: GROUND_Y - 46, w: 130, h: 46 },          // 계단 1 (낮은 단, 넓음)
       { x: 545, y: GROUND_Y - 90, w: 120, h: 16 },          // 계단 2 (계단1 위에 겹침)
       { x: 610, y: GROUND_Y - 130, w: 120, h: 16 },         // 계단 3 (계단2 위에 겹침·최고지)
+      { x: 120, y: GROUND_Y - 112, w: 100, h: 14 },         // 좌측 공중 발판(추가)
+      { x: W - 130, y: GROUND_Y - 60, w: 46, h: 60 },       // 우측 하단 엄폐 바위(추가)
     ] },
   { name: '달밤 설원', sky: ['#1e2b4a', '#4a6b8c'], ground: '#e8eef5', groundLine: '#b9c9d6', deco: 'moonsnow',
     structColor: '#8fa6b8',
@@ -370,8 +657,35 @@ const MAPS = [
       { x: 532, y: GROUND_Y - 46, w: 38, h: 46 },            // 탑 우측 엄폐 상자
       { x: 165, y: GROUND_Y - 92, w: 108, h: 16 },           // 좌 등반 발판
       { x: W - 273, y: GROUND_Y - 92, w: 108, h: 16 },       // 우 등반 발판
+      { x: 70, y: GROUND_Y - 150, w: 96, h: 14 },            // 좌측 고공 저격 발판(추가)
+      { x: W - 166, y: GROUND_Y - 150, w: 96, h: 14 },       // 우측 고공 저격 발판(추가)
     ] },
+  { name: '평지', sky: ['#2b3350', '#171b2c'], ground: '#2e3554', groundLine: '#3a4268', deco: 'none',
+    structColor: '#4a5270',
+    // 구조물이 없는 완전 평지 — 순수 실력·기동 승부
+    structures: [] },
 ];
+/* SCALE 적용 — 캐릭터 이동/스킬의 '공간' 수치와 맵 구조물을 비율대로 축소
+   (시간·피해·마나 등 비공간 수치는 그대로 유지) */
+(function applyScale() {
+  if (SCALE === 1) return;
+  const S = SCALE;
+  const SPATIAL = ['reach', 'projSpeed', 'projW', 'projH', 'radius', 'dashDist', 'range', 'thickness',
+                   'offset', 'launch', 'knock', 'lift', 'width', 'pull', 'fallSpeed', 'moveSpeed', 'w', 'h'];
+  CHARACTERS.forEach(c => {
+    if (typeof c.speed === 'number') c.speed *= S;
+    if (typeof c.jumpPower === 'number') c.jumpPower *= S;
+    if (c.basic && typeof c.basic.reach === 'number') c.basic.reach *= S;
+    c.skills.forEach(sk => SPATIAL.forEach(k => { if (typeof sk[k] === 'number') sk[k] *= S; }));
+  });
+  // 맵 구조물: 크기(w,h)와 지면 기준 높이·중앙 기준 가로 위치를 축소 → 작아진 캐릭터가 그대로 오를 수 있음
+  MAPS.forEach(m => (m.structures || []).forEach(s => {
+    s.w *= S; s.h *= S;
+    s.y = GROUND_Y - (GROUND_Y - s.y) * S;
+    s.x = W / 2 + (s.x - W / 2) * S;
+  }));
+})();
+
 function mapStructures() { return MAPS[currentMap].structures || []; }
 // 배경 장식용 고정 좌표(로드 시 한 번만 계산)
 const STARS = Array.from({ length: 34 }, () => ({ x: Math.random() * W, y: Math.random() * (GROUND_Y - 130), r: Math.random() * 1.4 + 0.5 }));
@@ -382,14 +696,21 @@ let gameMode = 'cpu';           // 'cpu' | 'pvp'
 let cpuDifficulty = 'normal';   // 'easy' | 'normal' | 'hard'
 let currentMap = 0;             // 선택한 맵 인덱스
 let phase = 'menu';             // menu | select | fight | roundpause
-let selP1 = 0, selP2 = 1;       // 선택한 캐릭터 인덱스
+let selP1 = -1, selP2 = -1;     // 선택한 캐릭터 인덱스(-1 = 아직 미선택)
+let pickTurn = 1;               // 캐릭터 선택 차례(1 = 1P, 2 = 2P, 0 = 완료)
+let detailIdx = 0;              // 스킬 정보 패널에 표시할 캐릭터 인덱스
 let players = [];               // [Fighter, Fighter]
 let projectiles = [];
 let traps = [];                 // 바닥에 설치된 함정
+let walls = [];                 // 동적으로 설치되는 장벽(테라의 암벽)
+let minions = [];               // 소환수(근위 기사·야수·포탑·골렘 등)
+let banners = [];               // 설치형 오라(왕의 군기)
 let effects = [];               // 시각 효과(폭발 등)
 let scoreP1 = 0, scoreP2 = 0;
 let roundNo = 1;
 let roundBanner = null;         // { text, until }
+let roundTimeLeft = 0;          // 라운드 남은 제한시간(ms)
+const ROUND_TIME = 120000;      // 라운드 제한시간 2분
 
 /* =========================== 파이터 클래스 =========================== */
 class Fighter {
@@ -399,7 +720,7 @@ class Fighter {
     this.isCPU = isCPU;
     this.diff = DIFFICULTY.normal;    // CPU 난이도(startMatch에서 덮어씀)
     this.ctrl = CONTROLS[side];
-    this.w = 66; this.h = 66;   // 동그란 캐릭터(공 모양) — 히트박스도 정사각형
+    this.w = 58 * SCALE; this.h = 58 * SCALE;   // 동그란 캐릭터(공 모양, SCALE 반영) — 히트박스도 정사각형
     this.reset();
   }
   reset() {
@@ -411,30 +732,62 @@ class Fighter {
     this.x = this.side === 'p1' ? 160 : W - 160 - this.w;
     this.y = GROUND_Y - this.h;
     this.vx = 0; this.vy = 0;
+    this.kx = 0;              // 외부 넉백 속도(입력과 무관하게 밀려나는 속도)
     this.facing = this.side === 'p1' ? 1 : -1;   // 1=오른쪽, -1=왼쪽
     this.onGround = true;
     this.cd = { basic: 0, s0: 0, s1: 0, s2: 0 };  // 남은 쿨다운(ms)
     this.hitFlash = 0;      // 피격 시 흰색 번쩍임
+    this.lastHitBy = '';    // 라운드 시작 시 피니시 기록 초기화
     this.attackAnim = 0;    // 공격 모션 타이머
     this.slowUntil = 0;     // 둔화 종료 시각
     this.shield = 0;        // 남은 보호막 량
     this.shieldUntil = 0;   // 보호막 만료 시각
     this.counterUntil = 0;  // 반격 태세 종료 시각
     this.counterDamage = 0; // 반격 성공 시 되돌려줄 피해
+    this.rootUntil = 0;     // 속박(이동 불가) 종료 시각
+    this.dotUntil = 0;      // 독(도트) 종료 시각
+    this.dotTick = 0;       // 독 피해 누적 타이머
+    this.dotDmg = 0;        // 독 1틱 피해
+    this.regenUntil = 0;    // 재생(힐오버타임) 종료 시각
+    this.regenTick = 0;     // 재생 누적 타이머
+    this.regenAmt = 0;      // 재생 1틱 회복량
+    this.thornsUntil = 0;   // 가시 갑옷(피해 반사) 종료 시각
+    this.thornsReflect = 0; // 반사 비율
+    this.invulnUntil = 0;   // 무적(모든 피해 무효) 종료 시각
+    this.stunUntil = 0;     // 기절(이동·행동 불가) 종료 시각
+    this.hitstunUntil = 0;  // 근접 피격 경직(아주 짧게 멈춤) 종료 시각
+    this.curseUntil = 0;    // 저주(받는 피해 증폭) 종료 시각
+    this.curseAmp = 1;      // 저주 피해 배율
+    this.leechUntil = 0;    // 생명 흡수(도트) 종료 시각
+    this.leechTick = 0;     // 생명 흡수 누적 타이머
+    this.leechDmg = 0;      // 생명 흡수 1틱 피해
+    this.leechSrc = null;   // 생명 흡수 시전자 side(회복 대상)
+    this.dotName = '';      // 독 출처 스킬명
+    this.leechName = '';    // 생명 흡수 출처 스킬명
+    this.lastHitBy = '';    // 마지막으로 체력을 깎은 공격 이름(피니시 표시용)
+    this.nearBanner = false;// 이번 프레임에 아군 군기 범위 안인지
     this.aiTimer = 0;
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
   get slowed() { return performance.now() < this.slowUntil; }
+  get inHitstun() { return performance.now() < this.hitstunUntil; }
   get shielded() { return this.shield > 0 && performance.now() < this.shieldUntil; }
+  get rooted() { return performance.now() < this.rootUntil; }
+  get stunned() { return performance.now() < this.stunUntil; }
+  get invulnerable() { return performance.now() < this.invulnUntil; }
 
-  takeDamage(dmg, knockDir) {
+  takeDamage(dmg, knockDir, reflect = true, srcName = '', melee = true) {
+    // 무적: 모든 피해를 완전히 무효화
+    if (this.invulnerable) { spawnHitSpark(this.cx, this.cy, '#fff2c0'); return; }
+    // 저주: 받는 피해를 증폭
+    if (performance.now() < this.curseUntil) dmg = Math.round(dmg * this.curseAmp);
     // 반격 태세: 들어온 피해를 무효화하고 상대에게 되돌려줌
     if (performance.now() < this.counterUntil) {
       this.counterUntil = 0;
       const o = opponent(this);
       spawnHitSpark(this.cx, this.cy, '#e74c3c');
-      o.takeDamage(this.counterDamage, Math.sign(o.cx - this.cx) || this.facing);
+      o.takeDamage(this.counterDamage, Math.sign(o.cx - this.cx) || this.facing, true, '반격');
       return;
     }
     // 보호막이 있으면 먼저 흡수
@@ -446,15 +799,215 @@ class Fighter {
       if (dmg <= 0) { this.hitFlash = 100; return; }
     }
     this.hp = Math.max(0, this.hp - dmg);
+    if (dmg > 0 && srcName) this.lastHitBy = srcName;   // 마지막 유효타 기록(피니시 표시용)
+    // 근접 타격 경직: 맞는 순간 때린 쪽·맞은 쪽 모두 정지(히트스톱) — 타격감 강화
+    if (melee && dmg > 0) {
+      const until = performance.now() + 300;
+      this.hitstunUntil = until;               // 맞은 사람
+      const atk = opponent(this);
+      if (atk) atk.hitstunUntil = until;        // 때린 사람
+    }
     this.hitFlash = 160;
-    this.vx += knockDir * 5;
-    if (this.onGround) this.vy = -4;
+    // 피격 넉백: 입력이 매 프레임 vx를 0으로 리셋하므로, 외부 넉백 속도 kx로 밀어냄(감쇠 적용)
+    this.kx += knockDir * 8 * SCALE;
+    if (this.onGround) { this.vy = -4 * SCALE; this.onGround = false; }   // 살짝 튕겨 오르며 밀림
+    SFX.hit();   // 피격 효과음
+    // 가시 갑옷: 받은 피해의 일부를 상대에게 반사(무한 반사 방지 위해 reflect=false로 호출)
+    if (reflect && dmg > 0 && performance.now() < this.thornsUntil) {
+      const o = opponent(this);
+      const r = Math.round(dmg * this.thornsReflect);
+      if (r > 0) { o.takeDamage(r, Math.sign(o.cx - this.cx) || 1, false, '가시 갑옷'); spawnHitSpark(this.cx, this.cy, '#4caf50'); }
+    }
   }
   heal(amount) { this.hp = Math.min(this.char.maxHp, this.hp + amount); }
 }
 
+/* =========================== 사운드(Web Audio 합성) ===========================
+   외부 음원 없이 오실레이터/노이즈로 효과음을 생성 → 단일 파일 유지.
+   브라우저 정책상 오디오는 첫 사용자 입력(키/클릭) 이후에 활성화됨.
+   ============================================================================ */
+let audioCtx = null;
+let soundOn = true;
+let musicGain = null;           // 배경음악 전용 채널
+let bgmTimer = null;            // 배경음악 스케줄러 타이머
+let bgmStep = 0;                // 현재 박자 스텝
+let bgmMood = 'menu';           // 'menu'(잔잔) | 'fight'(전투)
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+    if (audioCtx) { musicGain = audioCtx.createGain(); musicGain.gain.value = 1; musicGain.connect(audioCtx.destination); }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  updateBgmMood();   // 오디오가 활성화되면 배경음악 시작/유지
+}
+// 주파수 스윕 + 감쇠 엔벨로프 톤
+function playTone({ freq = 440, freq2 = null, dur = 0.12, type = 'sine', vol = 0.2, delay = 0 }) {
+  if (!soundOn || !audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (freq2) osc.frequency.exponentialRampToValueAtTime(Math.max(1, freq2), t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+}
+// 노이즈 버스트(타격감/폭발)
+function playNoise({ dur = 0.12, vol = 0.2, delay = 0, lp = 2000 }) {
+  if (!soundOn || !audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const n = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+  const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filt = audioCtx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = lp;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(filt); filt.connect(gain); gain.connect(audioCtx.destination);
+  src.start(t0); src.stop(t0 + dur + 0.03);
+}
+// 이벤트별 효과음
+const SFX = {
+  swing() { playTone({ freq: 320, freq2: 150, dur: 0.09, type: 'triangle', vol: 0.12 }); },
+  hit()   { playNoise({ dur: 0.10, vol: 0.22, lp: 1700 }); playTone({ freq: 180, freq2: 80, dur: 0.10, type: 'square', vol: 0.10 }); },
+  cast()  { playTone({ freq: 460, freq2: 900, dur: 0.16, type: 'sawtooth', vol: 0.11 }); },
+  jump()  { playTone({ freq: 300, freq2: 640, dur: 0.10, type: 'sine', vol: 0.10 }); },
+  click() { playTone({ freq: 660, dur: 0.05, type: 'square', vol: 0.10 }); },
+  pick()  { playTone({ freq: 520, freq2: 780, dur: 0.10, type: 'triangle', vol: 0.14 }); },
+  round() { playTone({ freq: 523, dur: 0.12, type: 'triangle', vol: 0.16 }); playTone({ freq: 784, dur: 0.16, type: 'triangle', vol: 0.16, delay: 0.12 }); },
+  win()   { [523, 659, 784, 1046].forEach((f, i) => playTone({ freq: f, dur: 0.16, type: 'triangle', vol: 0.18, delay: i * 0.13 })); },
+};
+
+/* 스킬 타입별 효과음 — 스킬마다 소리가 달라지도록 매핑 */
+const arp = (freqs, o = {}) => freqs.forEach((f, i) =>
+  playTone({ freq: f, dur: o.dur || 0.14, type: o.type || 'sine', vol: o.vol || 0.11, delay: i * (o.step || 0.07) }));
+const SFX_SKILL = {
+  // 발사체·투사류
+  projectile: () => playTone({ freq: 720, freq2: 320, dur: 0.14, type: 'sawtooth', vol: 0.12 }),
+  multishot:  () => { for (let i = 0; i < 3; i++) playTone({ freq: 780, freq2: 360, dur: 0.08, type: 'sawtooth', vol: 0.10, delay: i * 0.06 }); },
+  rain:       () => { for (let i = 0; i < 5; i++) playTone({ freq: 1000, freq2: 600, dur: 0.05, type: 'triangle', vol: 0.07, delay: i * 0.05 }); },
+  tax:        () => { playTone({ freq: 1046, dur: 0.07, type: 'square', vol: 0.12 }); playTone({ freq: 1318, dur: 0.09, type: 'square', vol: 0.12, delay: 0.08 }); },
+  drain:      () => playTone({ freq: 520, freq2: 200, dur: 0.28, type: 'sine', vol: 0.12 }),
+  // 근접 돌진·베기
+  dash:       () => { playNoise({ dur: 0.18, vol: 0.16, lp: 3000 }); playTone({ freq: 200, freq2: 520, dur: 0.16, type: 'sawtooth', vol: 0.10 }); },
+  spin:       () => { for (let i = 0; i < 3; i++) playTone({ freq: 300 + i * 120, freq2: 620, dur: 0.10, type: 'triangle', vol: 0.09, delay: i * 0.05 }); },
+  hook:       () => { playNoise({ dur: 0.06, vol: 0.16, lp: 5000 }); playTone({ freq: 900, freq2: 180, dur: 0.14, type: 'square', vol: 0.10 }); },
+  // 광역·폭발
+  aoe:        () => { playNoise({ dur: 0.30, vol: 0.24, lp: 1200 }); playTone({ freq: 120, freq2: 60, dur: 0.30, type: 'square', vol: 0.12 }); },
+  quake:      () => { playNoise({ dur: 0.50, vol: 0.24, lp: 500 });  playTone({ freq: 70,  freq2: 45, dur: 0.50, type: 'square', vol: 0.14 }); },
+  wall:       () => { playNoise({ dur: 0.22, vol: 0.22, lp: 800 });  playTone({ freq: 110, freq2: 80, dur: 0.22, type: 'square', vol: 0.12 }); },
+  sacrifice:  () => { playNoise({ dur: 0.35, vol: 0.24, lp: 900 });  playTone({ freq: 150, freq2: 60, dur: 0.40, type: 'sawtooth', vol: 0.14 }); },
+  blackhole:  () => playTone({ freq: 420, freq2: 50, dur: 0.50, type: 'sine', vol: 0.14 }),
+  // 광선·번개
+  beam:       () => playTone({ freq: 880, dur: 0.30, type: 'square', vol: 0.10 }),
+  smite:      () => { playNoise({ dur: 0.25, vol: 0.28, lp: 6000 }); playTone({ freq: 1200, freq2: 200, dur: 0.20, type: 'sawtooth', vol: 0.12 }); },
+  stun:       () => { for (let i = 0; i < 4; i++) playTone({ freq: 700 + (i % 2 ? 200 : -100), dur: 0.07, type: 'sine', vol: 0.10, delay: i * 0.06 }); },
+  // 지원·버프
+  heal:       () => arp([523, 659, 784], { type: 'sine', dur: 0.16, step: 0.08, vol: 0.12 }),
+  regen:      () => arp([440, 587], { type: 'sine', dur: 0.18, step: 0.10, vol: 0.10 }),
+  shield:     () => { playTone({ freq: 300, dur: 0.28, type: 'triangle', vol: 0.10 }); playTone({ freq: 450, dur: 0.28, type: 'triangle', vol: 0.08 }); },
+  invuln:     () => arp([659, 988, 1318], { type: 'triangle', dur: 0.20, step: 0.07, vol: 0.12 }),
+  banner:     () => arp([392, 523, 659], { type: 'triangle', dur: 0.14, step: 0.08, vol: 0.13 }),
+  thorns:     () => { for (let i = 0; i < 3; i++) playTone({ freq: 500, freq2: 900, dur: 0.06, type: 'sawtooth', vol: 0.09, delay: i * 0.05 }); },
+  counter:    () => { playTone({ freq: 800, dur: 0.05, type: 'square', vol: 0.12 }); playTone({ freq: 1200, dur: 0.12, type: 'square', vol: 0.08, delay: 0.05 }); },
+  // 원소·자연
+  wave:       () => { playNoise({ dur: 0.30, vol: 0.16, lp: 1500 }); playTone({ freq: 300, freq2: 120, dur: 0.30, type: 'sine', vol: 0.10 }); },
+  gust:       () => playNoise({ dur: 0.28, vol: 0.16, lp: 4000 }),
+  tornado:    () => { for (let i = 0; i < 4; i++) playTone({ freq: 400 + i * 80, dur: 0.09, type: 'triangle', vol: 0.08, delay: i * 0.05 }); playNoise({ dur: 0.30, vol: 0.10, lp: 3000 }); },
+  launch:     () => playTone({ freq: 200, freq2: 800, dur: 0.22, type: 'sawtooth', vol: 0.12 }),
+  field:      () => playTone({ freq: 160, dur: 0.35, type: 'sawtooth', vol: 0.09 }),
+  dot:        () => playNoise({ dur: 0.30, vol: 0.12, lp: 2500 }),
+  trap:       () => playTone({ freq: 280, dur: 0.06, type: 'square', vol: 0.12 }),
+  root:       () => playTone({ freq: 500, freq2: 120, dur: 0.20, type: 'sine', vol: 0.11 }),
+  teleport:   () => { playTone({ freq: 900, freq2: 300, dur: 0.10, type: 'sine', vol: 0.10 }); playTone({ freq: 300, freq2: 900, dur: 0.10, type: 'sine', vol: 0.10, delay: 0.10 }); },
+  // 소환·마법·저주
+  summon:     () => arp([330, 440, 554], { type: 'sawtooth', dur: 0.14, step: 0.07, vol: 0.10 }),
+  orbit:      () => arp([660, 880, 1046], { type: 'sine', dur: 0.12, step: 0.06, vol: 0.09 }),
+  curse:      () => playTone({ freq: 400, freq2: 110, dur: 0.30, type: 'sawtooth', vol: 0.12 }),
+  leech:      () => playTone({ freq: 300, freq2: 600, dur: 0.30, type: 'sine', vol: 0.10 }),
+};
+function playSkillSound(sk) { (SFX_SKILL[sk.type] || SFX.cast)(); }
+
+/* =========================== 배경음악(Web Audio 합성) ===========================
+   외부 음원 없이 화음 진행(베이스+패드+아르페지오)을 루프 재생.
+   메뉴는 잔잔한 C장조, 전투는 빠른 A단조. 음소거 시 자동으로 무음.
+   ============================================================================ */
+const CHORD_NOTES = {
+  C:  [261.63, 329.63, 392.00],   // C  E  G
+  G:  [196.00, 246.94, 293.66],   // G  B  D
+  Am: [220.00, 261.63, 329.63],   // A  C  E
+  F:  [174.61, 220.00, 261.63],   // F  A  C
+};
+const BGM_PROG = {
+  menu:  { tempo: 100, chords: ['C', 'G', 'Am', 'F'], wave: 'sine',     bassWave: 'triangle', vol: 0.08 },
+  fight: { tempo: 140, chords: ['Am', 'F', 'C', 'G'], wave: 'triangle', bassWave: 'square',   vol: 0.09 },
+};
+// 배경음악용 음 하나(전용 채널로 출력, 음소거 시 무음)
+function bgmNote(freq, t, dur, type, vol) {
+  if (!soundOn || vol <= 0 || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(musicGain || audioCtx.destination);
+  osc.start(t); osc.stop(t + dur + 0.03);
+}
+// 한 박자마다 베이스·패드·아르페지오를 재생하고 다음 박자를 예약
+function bgmTick() {
+  if (!audioCtx) { bgmTimer = null; return; }
+  const cfg = BGM_PROG[bgmMood] || BGM_PROG.menu;
+  const beatDur = 60 / cfg.tempo;
+  const chord = cfg.chords[Math.floor(bgmStep / 4) % cfg.chords.length];
+  const beat = bgmStep % 4;
+  const notes = CHORD_NOTES[chord];
+  const t = audioCtx.currentTime + 0.03;
+  const v = cfg.vol;
+  bgmNote(notes[0] / 2, t, beatDur * 0.9, cfg.bassWave, v * 0.9);                 // 베이스(매 박자)
+  if (beat === 0) notes.forEach(f => bgmNote(f, t, beatDur * 3.8, cfg.wave, v * 0.30)); // 화음 패드(마디 첫 박)
+  bgmNote(notes[beat % notes.length] * 2, t, beatDur * 0.5, cfg.wave, v * 0.45);  // 멜로디 아르페지오
+  bgmStep = (bgmStep + 1) % (cfg.chords.length * 4);
+  bgmTimer = setTimeout(bgmTick, beatDur * 1000);
+}
+function startBgm(mood) {
+  if (!audioCtx) return;
+  if (mood && mood !== bgmMood) { bgmMood = mood; bgmStep = 0; }  // 분위기 전환 시 진행 새로 시작
+  if (!bgmTimer) bgmTick();
+}
+// 현재 게임 단계에 맞는 분위기로 배경음악 유지
+function updateBgmMood() {
+  startBgm(phase === 'fight' || phase === 'roundpause' ? 'fight' : 'menu');
+}
+
+// 첫 상호작용에서 오디오 활성화 + 모든 버튼 클릭음
+window.addEventListener('pointerdown', ensureAudio);
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('.btn')) { ensureAudio(); SFX.click(); }
+});
+// 음소거 토글
+const soundToggle = document.getElementById('soundToggle');
+soundToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  soundOn = !soundOn;
+  soundToggle.textContent = soundOn ? '🔊' : '🔇';
+  ensureAudio();
+  if (soundOn) SFX.click();
+});
+
 /* =========================== 입력 처리 =========================== */
 window.addEventListener('keydown', (e) => {
+  ensureAudio();   // 첫 키 입력에서 오디오 활성화
+  // 결과 화면에서 Enter로 다음 전투(다음 라운드 / 다시 대전) 진행
+  if (e.code === 'Enter' && phase === 'result') {
+    const btn = document.querySelector('#resultButtons .btn');
+    if (btn) { btn.click(); e.preventDefault(); return; }
+  }
   keys[e.code] = true;
   // 게임 조작키가 화면을 스크롤/이동시키지 않도록(Home·PageUp·넘패드 등 포함)
   if (CONTROL_CODES.has(e.code)) e.preventDefault();
@@ -489,30 +1042,110 @@ refreshMapButtons();
 document.querySelectorAll('#menuScreen [data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     gameMode = btn.dataset.mode;
-    buildSelectCards();
-    const p2label = gameMode === 'cpu' ? `컴퓨터 (${DIFFICULTY[cpuDifficulty].label})` : '2P';
-    document.getElementById('p2label').textContent = p2label;
-    show('select');
+    enterSelect();
   });
 });
 document.getElementById('backBtn').addEventListener('click', () => show('menu'));
 document.getElementById('startBtn').addEventListener('click', startMatch);
+document.getElementById('randPick').addEventListener('click', randomPick);
+document.getElementById('resetPick').addEventListener('click', enterSelect);
 
+// 스킬 타입별 한 줄 설명(정보 패널용)
+const SKILL_TYPE_DESC = {
+  projectile: '정면으로 발사체를 쏜다', dash: '앞으로 돌진하며 강타', aoe: '자기 주변을 광역 타격',
+  heal: '자신의 체력을 회복', shield: '피해를 흡수하는 보호막', beam: '정면으로 즉시 관통 광선',
+  trap: '바닥에 함정을 설치', teleport: '상대 뒤로 순간이동해 기습', multishot: '여러 발을 동시에 발사',
+  rain: '상대 머리 위로 쏟아붓는다', counter: '반격 태세(맞으면 되받아침)', spin: '주변을 회전 베기',
+  hook: '상대를 끌어당겨 강타', field: '바닥 장판으로 지속 피해', orbit: '주위를 도는 구체로 반복 타격',
+  blackhole: '상대를 끌어당겼다 폭발', wall: '단단한 장벽 설치(차단)', quake: '땅 위 상대에게 광역 피해+속박',
+  launch: '상대를 띄워 올린다', root: '상대를 이동 불가로 속박', dot: '지속 독 피해', regen: '체력을 서서히 회복',
+  thorns: '받은 피해 일부를 반사', wave: '강하게 밀어내는 물살', gust: '멀리 날려버리는 바람',
+  tornado: '여러 번 때리는 소용돌이', drain: '명중 시 체력 흡혈', smite: '예고 후 하늘에서 낙뢰',
+  invuln: '짧은 시간 완전 무적', stun: '상대를 기절시킴', summon: '아군 소환수를 부른다',
+  banner: '자기 가속+적 둔화 오라', tax: '명중 시 마나 강탈', curse: '상대가 받는 피해 증폭',
+  leech: '지속 피해로 체력 흡수', sacrifice: '체력을 희생해 큰 피해',
+};
+function skillDesc(sk) { return SKILL_TYPE_DESC[sk.type] || '특수 능력'; }
+
+// 스킬 정보 패널 렌더링
+function renderDetail() {
+  const c = CHARACTERS[detailIdx];
+  if (!c) return;
+  const keyLabels = ['Q', 'W', 'E'];
+  const skillsHtml = c.skills.map((sk, i) =>
+    `<div class="skill"><span class="sk-key">${keyLabels[i]}</span>
+       <div><div class="sk-name" style="color:${sk.color}">${sk.name}</div>
+       <div class="sk-desc">${skillDesc(sk)}</div>
+       <div class="sk-stat">쿨 ${(sk.cooldown / 1000).toFixed(1)}s · 마나 ${skillManaCost(sk)}${sk.damage ? ` · 피해 ${sk.damage}` : ''}</div></div></div>`
+  ).join('');
+  document.getElementById('charDetail').innerHTML =
+    `<div class="d-head"><span class="swatch" style="background:${c.color}"></span><b>${c.name}</b></div>
+     <div class="d-sub">${c.desc}</div>
+     <div class="d-stats">체력 ${c.maxHp} · 속도 ${c.speed} · 점프 ${c.jumpPower}</div>
+     <div class="d-basic">기본공격 · ${c.basic.name} (피해 ${c.basic.damage})</div>
+     <div class="skills">${skillsHtml}</div>`;
+}
+
+// 단일 목록 카드 만들기(중복은 잠금 배지 표시)
 function buildSelectCards() {
-  const mk = (containerId, selectedIdx, onPick) => {
-    const box = document.getElementById(containerId);
-    box.innerHTML = '';
-    CHARACTERS.forEach((c, i) => {
-      const el = document.createElement('div');
-      el.className = 'card' + (i === selectedIdx() ? ' sel' : '');
-      el.innerHTML = `<div class="cname"><span class="swatch" style="background:${c.color}"></span>${c.name}</div>
-                      <div class="cdesc">${c.desc} · 체력 ${c.maxHp}</div>`;
-      el.addEventListener('click', () => { onPick(i); buildSelectCards(); });
-      box.appendChild(el);
-    });
-  };
-  mk('cardsP1', () => selP1, (i) => selP1 = i);
-  mk('cardsP2', () => selP2, (i) => selP2 = i);
+  const box = document.getElementById('cardsAll');
+  box.innerHTML = '';
+  CHARACTERS.forEach((c, i) => {
+    const takenBy = i === selP1 ? 'p1' : (i === selP2 ? 'p2' : null);
+    const el = document.createElement('div');
+    el.className = 'card' + (takenBy ? ' taken ' + takenBy : '');
+    const badge = takenBy ? `<span class="badge ${takenBy}">${takenBy === 'p1' ? '1P' : '2P'}</span>` : '';
+    el.innerHTML = `<div class="cname"><span class="swatch" style="background:${c.color}"></span>${c.name}${badge}</div>
+                    <div class="cdesc">${c.desc} · 체력 ${c.maxHp}</div>`;
+    el.addEventListener('mouseenter', () => { detailIdx = i; renderDetail(); });
+    el.addEventListener('click', () => { detailIdx = i; renderDetail(); pickCharacter(i); });
+    box.appendChild(el);
+  });
+  renderDetail();
+}
+
+// 현재 차례의 플레이어가 캐릭터를 선택(중복 불가·번갈아 진행)
+function pickCharacter(i) {
+  if (pickTurn === 1) { selP1 = i; pickTurn = 2; }
+  else if (pickTurn === 2) { if (i === selP1) return; selP2 = i; pickTurn = 0; }
+  else return;   // 이미 둘 다 선택 완료
+  SFX.pick();
+  buildSelectCards();
+  updateSelectUI();
+}
+
+// 현재 차례 안내·선택 요약·시작 버튼 상태 갱신
+function updateSelectUI() {
+  const p2name = gameMode === 'cpu' ? '컴퓨터' : '2P';
+  document.getElementById('p1pick').textContent = '1P: ' + (selP1 >= 0 ? CHARACTERS[selP1].name : '-');
+  document.getElementById('p2pick').textContent = p2name + ': ' + (selP2 >= 0 ? CHARACTERS[selP2].name : '-');
+  const ti = document.getElementById('turnIndicator');
+  if (pickTurn === 1) { ti.textContent = '1P — 캐릭터를 선택하세요'; ti.className = 'turnbar t1'; }
+  else if (pickTurn === 2) { ti.textContent = p2name + ' — 캐릭터를 선택하세요'; ti.className = 'turnbar t2'; }
+  else { ti.textContent = '선택 완료! 대전을 시작하세요'; ti.className = 'turnbar done'; }
+  const startBtn = document.getElementById('startBtn');
+  const ready = selP1 >= 0 && selP2 >= 0;
+  startBtn.disabled = !ready;
+  startBtn.classList.toggle('disabled', !ready);
+}
+
+// 캐릭터 선택 화면 진입(선택 상태 초기화)
+function enterSelect() {
+  selP1 = -1; selP2 = -1; pickTurn = 1; detailIdx = 0;
+  buildSelectCards();
+  updateSelectUI();
+  show('select');
+}
+
+// 랜덤 선택 — 현재 차례에서 아직 선택되지 않은 캐릭터 중 무작위
+function randomPick() {
+  if (pickTurn === 0) return;
+  const taken = new Set([selP1, selP2].filter(x => x >= 0));
+  const avail = CHARACTERS.map((_, i) => i).filter(i => !taken.has(i));
+  if (!avail.length) return;
+  const i = avail[Math.floor(Math.random() * avail.length)];
+  detailIdx = i; renderDetail();
+  pickCharacter(i);
 }
 
 function show(p) {
@@ -520,10 +1153,12 @@ function show(p) {
   menuScreen.classList.toggle('hidden', p !== 'menu');
   selectScreen.classList.toggle('hidden', p !== 'select');
   resultScreen.classList.toggle('hidden', p !== 'result');
+  updateBgmMood();   // 단계에 맞춰 배경음악 분위기 전환
 }
 
 /* =========================== 매치/라운드 진행 =========================== */
 function startMatch() {
+  if (selP1 < 0 || selP2 < 0) return;   // 양쪽 모두 선택해야 시작
   scoreP1 = 0; scoreP2 = 0; roundNo = 1;
   players = [
     new Fighter(selP1, 'p1', false),
@@ -538,17 +1173,24 @@ function startRound() {
   players[1].reset();
   projectiles = [];
   traps = [];
+  walls = [];
+  minions = [];
+  banners = [];
   effects = [];
   roundBanner = { text: `ROUND ${roundNo}`, until: performance.now() + 1400 };
+  roundTimeLeft = ROUND_TIME;   // 제한시간 초기화(2분)
+  SFX.round();
   show('fight');   // 오버레이 전부 숨김
   phase = 'fight';
 }
 
 function endRound(winnerSide) {
-  if (winnerSide === 'p1') scoreP1++; else scoreP2++;
+  const draw = winnerSide === 'draw';
+  if (winnerSide === 'p1') scoreP1++; else if (winnerSide === 'p2') scoreP2++;
   phase = 'roundpause';
 
   const matchOver = scoreP1 >= WINS_NEEDED || scoreP2 >= WINS_NEEDED;
+  if (matchOver) SFX.win(); else SFX.round();
   const title = document.getElementById('resultTitle');
   const scoreEl = document.getElementById('resultScore');
   const btns = document.getElementById('resultButtons');
@@ -557,19 +1199,30 @@ function endRound(winnerSide) {
   const p1name = players[0].char.name, p2name = players[1].char.name;
   scoreEl.textContent = `${p1name} ${scoreP1} : ${scoreP2} ${p2name}`;
 
+  // 피니시 표시 — 이번 라운드 승자가 어떤 공격으로 마무리했는지 (무승부는 시간초과)
+  const finishEl = document.getElementById('resultFinish');
+  if (draw) {
+    finishEl.textContent = '⏱️ 시간 초과 — 무승부';
+  } else {
+    const winner = players[winnerSide === 'p1' ? 0 : 1];
+    const loser = players[winnerSide === 'p1' ? 1 : 0];
+    const move = loser.lastHitBy || '기본 공격';
+    finishEl.textContent = `🗡️ 피니시: ${winner.char.name}의 「${move}」`;
+  }
+
   if (matchOver) {
     const champ = scoreP1 >= WINS_NEEDED ? '1P' : (gameMode === 'cpu' ? '컴퓨터' : '2P');
     title.textContent = `🏆 ${champ} 최종 승리!`;
     const again = document.createElement('button');
     again.className = 'btn'; again.textContent = '다시 대전';
-    again.onclick = () => { buildSelectCards(); show('select'); };
+    again.onclick = () => enterSelect();
     const menu = document.createElement('button');
     menu.className = 'btn ghost'; menu.textContent = '메인 메뉴';
     menu.onclick = () => show('menu');
     btns.append(again, menu);
   } else {
     const w = winnerSide === 'p1' ? '1P' : (gameMode === 'cpu' ? '컴퓨터' : '2P');
-    title.textContent = `ROUND ${roundNo} — ${w} 승리`;
+    title.textContent = draw ? `ROUND ${roundNo} — 무승부` : `ROUND ${roundNo} — ${w} 승리`;
     const next = document.createElement('button');
     next.className = 'btn'; next.textContent = '다음 라운드';
     next.onclick = () => { roundNo++; startRound(); };
@@ -584,12 +1237,13 @@ function tryBasic(f) {
   const b = f.char.basic;
   f.cd.basic = b.cooldown;
   f.attackAnim = 180;
+  SFX.swing();
   const other = opponent(f);
   // 정면 근접 판정 — 몸통 중심에서 시작해 정면으로 reach만큼 뻗음(근접에서 항상 명중)
   const hitX = f.facing === 1 ? f.cx : f.cx - b.reach;
   const box = { x: hitX, y: f.y + 6, w: b.reach, h: f.h - 12 };
   if (rectsOverlap(box, other.rect()) && facingToward(f, other)) {
-    other.takeDamage(b.damage, f.facing);
+    other.takeDamage(b.damage, f.facing, true, b.name);
     spawnHitSpark(other.cx, other.cy, '#ffe08a');
   }
 }
@@ -609,23 +1263,25 @@ function trySkill(f, idx) {
   f.mana -= cost;
   f.cd[key] = sk.cooldown;
   f.attackAnim = 200;
+  playSkillSound(sk);
   const other = opponent(f);
 
   if (sk.type === 'projectile') {
     const px = f.facing === 1 ? f.x + f.w : f.x - sk.projW;
     projectiles.push({
-      owner: f.side, x: px, y: f.cy - sk.projH / 2,
+      owner: f.side, srcName: sk.name, x: px, y: f.cy - sk.projH / 2,
       w: sk.projW, h: sk.projH,
       vx: f.facing * sk.projSpeed, damage: sk.damage,
       color: sk.color, slow: sk.slow || 0, pierce: sk.pierce || false, life: 2000,
+      phase: f.char.noClip || sk.phase || false,   // 벽 통과 여부(팬텀)
     });
   } else if (sk.type === 'dash') {
-    f.vx = f.facing * 14;
-    f.x += f.facing * 20;
+    f.vx = f.facing * 14 * SCALE;
+    f.x += f.facing * 20 * SCALE;
     const hitX = f.facing === 1 ? f.x + f.w : f.x - sk.reach;
     const box = { x: hitX, y: f.y, w: sk.reach + sk.dashDist * 0.15, h: f.h };
     if (rectsOverlap(box, other.rect())) {
-      other.takeDamage(sk.damage, f.facing);
+      other.takeDamage(sk.damage, f.facing, true, sk.name);
       spawnHitSpark(other.cx, other.cy, sk.color);
     }
     effects.push({ type: 'dash', x: f.cx, y: f.cy, color: sk.color, life: 220, max: 220 });
@@ -633,7 +1289,7 @@ function trySkill(f, idx) {
     effects.push({ type: 'ring', x: f.cx, y: f.cy, r: 0, max: sk.radius, life: 420, maxLife: 420, color: sk.color });
     const dist = Math.hypot(other.cx - f.cx, other.cy - f.cy);
     if (dist < sk.radius + other.w / 2) {
-      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing);
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
       if (sk.slow) other.slowUntil = performance.now() + sk.slow;
       spawnHitSpark(other.cx, other.cy, sk.color);
     }
@@ -653,8 +1309,8 @@ function trySkill(f, idx) {
   } else if (sk.type === 'beam') {
     // 정면으로 즉시 발사되는 관통 광선 — 구조물에 막히면 차단
     let len = sk.range || W;
-    // 광선 높이대와 겹치고 시전자 정면에 있는 가장 가까운 구조물까지로 길이 제한
-    for (const s of mapStructures()) {
+    // 광선 높이대와 겹치고 시전자 정면에 있는 가장 가까운 구조물/장벽까지로 길이 제한
+    for (const s of mapStructures().concat(walls)) {
       if (s.y < f.cy + sk.thickness / 2 && s.y + s.h > f.cy - sk.thickness / 2) {
         if (f.facing === 1 && s.x > f.cx) len = Math.min(len, s.x - f.cx);
         else if (f.facing === -1 && s.x + s.w < f.cx) len = Math.min(len, f.cx - (s.x + s.w));
@@ -663,7 +1319,7 @@ function trySkill(f, idx) {
     const startX = f.facing === 1 ? f.cx : f.cx - len;
     const box = { x: startX, y: f.cy - sk.thickness / 2, w: len, h: sk.thickness };
     if (rectsOverlap(box, other.rect()) && facingToward(f, other)) {
-      other.takeDamage(sk.damage, f.facing);
+      other.takeDamage(sk.damage, f.facing, true, sk.name);
       if (sk.slow) other.slowUntil = performance.now() + sk.slow;
       spawnHitSpark(other.cx, other.cy, sk.color);
     }
@@ -672,7 +1328,7 @@ function trySkill(f, idx) {
   } else if (sk.type === 'trap') {
     // 바닥에 함정 설치 → 상대가 밟으면 발동
     const tx = f.facing === 1 ? f.x + f.w + 8 : f.x - 8 - 28;
-    traps.push({ owner: f.side, x: tx, y: GROUND_Y - 14, w: 28, h: 14,
+    traps.push({ owner: f.side, srcName: sk.name, x: tx, y: GROUND_Y - 14, w: 28, h: 14,
       damage: sk.damage, slow: sk.slow || 0, color: sk.color, arm: 300, life: sk.life || 9000 });
 
   } else if (sk.type === 'teleport') {
@@ -684,7 +1340,7 @@ function trySkill(f, idx) {
     f.attackAnim = 0;   // 도착 즉시 상대 바라보도록 방향 잠금 해제
     effects.push({ type: 'spark', x: f.cx, y: f.cy, color: sk.color, life: 220, maxLife: 220 });
     if (sk.damage && Math.abs(other.cx - f.cx) < f.w + 24) {
-      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing);
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
       spawnHitSpark(other.cx, other.cy, sk.color);
     }
 
@@ -694,9 +1350,10 @@ function trySkill(f, idx) {
     for (let i = 0; i < n; i++) {
       const spread = (i - (n - 1) / 2) * (sk.spread || 3);
       const px = f.facing === 1 ? f.x + f.w : f.x - sk.projW;
-      projectiles.push({ owner: f.side, x: px, y: f.cy - sk.projH / 2,
+      projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - sk.projH / 2,
         w: sk.projW, h: sk.projH, vx: f.facing * sk.projSpeed, vy: spread,
-        damage: sk.damage, color: sk.color, slow: sk.slow || 0, life: 2000 });
+        damage: sk.damage, color: sk.color, slow: sk.slow || 0, life: 2000,
+        phase: f.char.noClip || sk.phase || false });   // 벽 통과 여부(팬텀)
     }
 
   } else if (sk.type === 'rain') {
@@ -704,7 +1361,7 @@ function trySkill(f, idx) {
     const cx = other.cx;
     for (let i = 0; i < sk.count; i++) {
       const rx = cx - sk.width / 2 + Math.random() * sk.width;
-      projectiles.push({ owner: f.side, x: rx - 4, y: -20 - Math.random() * 80,
+      projectiles.push({ owner: f.side, srcName: sk.name, x: rx - 4, y: -20 - Math.random() * 80,
         w: 8, h: 22, vx: 0, vy: sk.fallSpeed || 9,
         damage: sk.damage, color: sk.color, slow: sk.slow || 0, life: 3000 });
     }
@@ -720,8 +1377,211 @@ function trySkill(f, idx) {
     effects.push({ type: 'spin', x: f.cx, y: f.cy, r: sk.radius, life: 380, maxLife: 380, color: sk.color });
     const dist = Math.hypot(other.cx - f.cx, other.cy - f.cy);
     if (dist < sk.radius + other.w / 2) {
-      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing);
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
       if (sk.slow) other.slowUntil = performance.now() + sk.slow;
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'hook') {
+    // 전격 사슬: 정면 즉발 견인 — 명중하면 상대를 시전자 앞으로 끌어당김(신규)
+    const range = sk.range || 340;
+    const startX = f.facing === 1 ? f.cx : f.cx - range;
+    const box = { x: startX, y: f.cy - 30, w: range, h: 60 };
+    const hit = rectsOverlap(box, other.rect()) && facingToward(f, other);
+    effects.push({ type: 'chain', x: f.cx, y: f.cy, dir: f.facing, len: range, color: sk.color, life: 260, maxLife: 260 });
+    if (hit) {
+      other.takeDamage(sk.damage, f.facing, true, sk.name);
+      // 피격 넉백을 무시하고 시전자 앞으로 끌어당겨 붙임
+      const tx = f.facing === 1 ? f.x + f.w + 6 : f.x - other.w - 6;
+      other.x = Math.max(10, Math.min(W - 10 - other.w, tx));
+      other.vx = 0;
+      if (sk.slow) other.slowUntil = performance.now() + sk.slow;
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'field') {
+    // 룬 지대: 바닥에 지속 장판 설치 → 안에 있으면 주기적으로 피해+둔화(신규)
+    const spot = f.facing === 1 ? f.cx + 110 : f.cx - 110;
+    const w = sk.w || 120, h = sk.h || 100;
+    effects.push({ type: 'field', owner: f.side, srcName: sk.name, x: spot - w / 2, y: GROUND_Y - h, w, h,
+      damage: sk.damage, slow: sk.slow || 0, tick: sk.tick || 500, tickCd: 0,
+      color: sk.color, life: sk.life || 4000, maxLife: sk.life || 4000 });
+
+  } else if (sk.type === 'orbit') {
+    // 비전 오브: 시전자 주위를 도는 구체가 접촉 시 반복 피해(신규)
+    effects.push({ type: 'orbit', owner: f.side, srcName: sk.name, angle: 0, count: sk.count || 3,
+      radius: sk.radius || 70, damage: sk.damage, tick: sk.tick || 420, tickCd: 0,
+      color: sk.color, life: sk.life || 5000, maxLife: sk.life || 5000 });
+
+  } else if (sk.type === 'blackhole') {
+    // 특이점: 상대를 한 점으로 끌어당겼다가 소멸 시 폭발(신규)
+    effects.push({ type: 'blackhole', owner: f.side, srcName: sk.name, x: other.cx, y: GROUND_Y - 120,
+      radius: sk.radius || 150, pull: sk.pull || 2, damage: sk.damage, burst: true,
+      color: sk.color, life: sk.life || 1800, maxLife: sk.life || 1800 });
+
+  } else if (sk.type === 'wall') {
+    // 암벽: 정면에 단단한 장벽 설치 — 이동·발사체 차단(신규)
+    const wallW = sk.w || 24, wallH = sk.h || 110;
+    let wx = f.facing === 1 ? f.x + f.w + 16 : f.x - 16 - wallW;
+    wx = Math.max(4, Math.min(W - 4 - wallW, wx));
+    walls.push({ x: wx, y: GROUND_Y - wallH, w: wallW, h: wallH, oneway: false,
+      color: sk.color, life: sk.life || 5000, maxLife: sk.life || 5000 });
+    effects.push({ type: 'pillar', x: wx, w: wallW, h: wallH, color: sk.color, life: 300, maxLife: 300 });
+
+  } else if (sk.type === 'quake') {
+    // 지진: 땅에 서 있는 상대에게 광역 충격 — 피해 + 속박(점프로 회피)(신규)
+    effects.push({ type: 'quake', x: f.cx, max: sk.range || W, color: sk.color, life: 420, maxLife: 420 });
+    if (other.onGround && Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
+      other.rootUntil = performance.now() + (sk.root || 800);
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'launch') {
+    // 융기/상승기류: 상대를 크게 띄워 올리며 피해(신규)
+    effects.push({ type: 'pillar', x: other.cx - 18, w: 36, h: 120, color: sk.color, life: 340, maxLife: 340 });
+    other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
+    other.vy = -(sk.launch || 15); other.onGround = false;
+    spawnHitSpark(other.cx, other.cy, sk.color);
+
+  } else if (sk.type === 'root') {
+    // 거품 감옥: 상대를 일정 시간 이동 불가로 가둠(신규)
+    if (Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      if (sk.damage) other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
+      other.rootUntil = performance.now() + (sk.duration || 1200);
+      effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: 60, life: 320, maxLife: 320, color: sk.color });
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'dot') {
+    // 독포자: 상대에게 지속 독 피해 부여(신규)
+    if (Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      other.dotUntil = performance.now() + (sk.duration || 4000);
+      other.dotDmg = sk.damage; other.dotTick = 0; other.dotName = sk.name;
+      effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: 70, life: 320, maxLife: 320, color: sk.color });
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'regen') {
+    // 재생의 씨앗: 일정 시간 체력을 서서히 회복(신규)
+    f.regenUntil = performance.now() + (sk.duration || 5000);
+    f.regenAmt = sk.amount; f.regenTick = 0;
+    effects.push({ type: 'ring', x: f.cx, y: f.cy, r: 0, max: 70, life: 420, maxLife: 420, color: sk.color });
+    spawnHitSpark(f.cx, f.cy, sk.color);
+
+  } else if (sk.type === 'thorns') {
+    // 가시 갑옷: 일정 시간 받은 피해의 일부를 반사(신규)
+    f.thornsUntil = performance.now() + (sk.duration || 5000);
+    f.thornsReflect = sk.reflect || 0.5;
+    effects.push({ type: 'ring', x: f.cx, y: f.cy, r: 0, max: 60, life: 320, maxLife: 320, color: sk.color });
+
+  } else if (sk.type === 'wave') {
+    // 해일: 크게 전진하는 물살 — 피해 + 강하게 밀어냄(신규 knock)
+    const px = f.facing === 1 ? f.x + f.w : f.x - (sk.projW || 44);
+    projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - (sk.projH || 40) / 2,
+      w: sk.projW || 44, h: sk.projH || 40, vx: f.facing * (sk.projSpeed || 7),
+      damage: sk.damage, color: sk.color, slow: sk.slow || 0, knock: sk.knock || 20, life: 2000, phase: false });
+
+  } else if (sk.type === 'gust') {
+    // 돌풍: 상대를 멀리 날려버리는 바람 파동(신규 knock)
+    const px = f.facing === 1 ? f.x + f.w : f.x - (sk.projW || 30);
+    projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - (sk.projH || 30) / 2,
+      w: sk.projW || 30, h: sk.projH || 30, vx: f.facing * (sk.projSpeed || 13),
+      damage: sk.damage, color: sk.color, knock: sk.knock || 24, life: 1600, phase: false });
+
+  } else if (sk.type === 'tornado') {
+    // 회오리: 느리게 나아가며 여러 번 때리고 띄우는 관통 소용돌이(신규 다단타+lift)
+    const px = f.facing === 1 ? f.x + f.w : f.x - (sk.projW || 34);
+    projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - (sk.projH || 54) / 2,
+      w: sk.projW || 34, h: sk.projH || 54, vx: f.facing * (sk.projSpeed || 5),
+      damage: sk.damage, color: sk.color, slow: sk.slow || 0, pierce: true, hitCd: 0,
+      hitCdMax: sk.hitCd || 260, lift: sk.lift || 6, life: sk.life || 1800, phase: false });
+
+  } else if (sk.type === 'drain') {
+    // 흡수의 물살: 명중 시 시전자 체력 회복(신규 흡혈)
+    const px = f.facing === 1 ? f.x + f.w : f.x - (sk.projW || 24);
+    projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - (sk.projH || 16) / 2,
+      w: sk.projW || 24, h: sk.projH || 16, vx: f.facing * (sk.projSpeed || 10),
+      damage: sk.damage, color: sk.color, slow: sk.slow || 0, drain: sk.drain || 0.6, life: 2000, phase: false });
+
+  } else if (sk.type === 'smite') {
+    // 천벌: 상대 위치를 예고한 뒤 하늘에서 낙뢰 — 제자리에 있으면 명중(신규)
+    const flash = 180;
+    effects.push({ type: 'smite', owner: f.side, srcName: sk.name, x: other.cx, w: sk.w || 46,
+      damage: sk.damage, flash, struck: false, color: sk.color,
+      life: (sk.delay || 500) + flash, maxLife: (sk.delay || 500) + flash });
+
+  } else if (sk.type === 'invuln') {
+    // 신성 가호: 짧은 시간 완전 무적(신규)
+    f.invulnUntil = performance.now() + (sk.duration || 1500);
+    effects.push({ type: 'ring', x: f.cx, y: f.cy, r: 0, max: 75, life: 420, maxLife: 420, color: sk.color });
+    spawnHitSpark(f.cx, f.cy, sk.color);
+
+  } else if (sk.type === 'stun') {
+    // 신의 권능: 상대를 기절(이동·행동 불가)시키며 피해(신규)
+    if (Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
+      other.stunUntil = performance.now() + (sk.duration || 1000);
+      effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: 60, life: 340, maxLife: 340, color: sk.color });
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'summon') {
+    // 소환수: 자율적으로 상대를 공격하는 아군 유닛(신규)
+    const n = sk.count || 1;
+    const mw = sk.w || 30, mh = sk.h || 40;
+    for (let i = 0; i < n; i++) {
+      const bx = f.cx + f.facing * (44 + i * 34);
+      minions.push({
+        owner: f.side, srcName: sk.name, kind: sk.kind || 'melee',
+        x: Math.max(10, Math.min(W - 10 - mw, bx - mw / 2)), y: GROUND_Y - mh,
+        w: mw, h: mh, vy: 0, onGround: false,
+        dmg: sk.dmg || 8, moveSpeed: sk.moveSpeed || 3, reach: sk.reach || 50,
+        atkCd: (sk.kind === 'turret' ? 400 : 200), atkRate: sk.atkCd || 800, shootRate: sk.shootCd || 1000,
+        projSpeed: sk.projSpeed || 9, projW: sk.projW || 18, projH: sk.projH || 10,
+        color: sk.color, life: sk.life || 5000,
+      });
+    }
+    effects.push({ type: 'ring', x: f.cx, y: f.cy, r: 0, max: 60, life: 300, maxLife: 300, color: sk.color });
+
+  } else if (sk.type === 'banner') {
+    // 왕의 군기: 설치형 오라 — 자신 가속, 범위 내 적 둔화(신규)
+    const bx = Math.max(20, Math.min(W - 20, f.cx));
+    banners.push({ owner: f.side, srcName: sk.name, x: bx, radius: sk.radius || 180, color: sk.color, life: sk.life || 6000, maxLife: sk.life || 6000 });
+
+  } else if (sk.type === 'tax') {
+    // 징세: 명중 시 상대의 마나를 빼앗아 흡수하는 발사체(신규)
+    const px = f.facing === 1 ? f.x + f.w : f.x - (sk.projW || 24);
+    projectiles.push({ owner: f.side, srcName: sk.name, x: px, y: f.cy - (sk.projH || 18) / 2,
+      w: sk.projW || 24, h: sk.projH || 18, vx: f.facing * (sk.projSpeed || 11),
+      damage: sk.damage, color: sk.color, manaSteal: sk.manaSteal || 20, life: 2000, phase: false });
+
+  } else if (sk.type === 'curse') {
+    // 약화의 저주: 일정 시간 상대가 받는 피해를 증폭(신규)
+    if (Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      other.curseUntil = performance.now() + (sk.duration || 4000);
+      other.curseAmp = sk.amp || 1.3;
+      effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: 70, life: 340, maxLife: 340, color: sk.color });
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'leech') {
+    // 생명 흡수: 상대에게 지속 피해를 주고 그만큼 자신을 회복(신규)
+    if (Math.abs(other.cx - f.cx) < (sk.range || W)) {
+      other.leechUntil = performance.now() + (sk.duration || 3500);
+      other.leechDmg = sk.damage; other.leechTick = 0; other.leechSrc = f.side; other.leechName = sk.name;
+      effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: 70, life: 340, maxLife: 340, color: sk.color });
+      spawnHitSpark(other.cx, other.cy, sk.color);
+    }
+
+  } else if (sk.type === 'sacrifice') {
+    // 금단의 계약: 자신의 체력을 대가로 상대에게 막대한 암흑 폭발(신규)
+    f.hp = Math.max(1, f.hp - (sk.cost || 15));   // 자기 체력 희생(자살은 방지)
+    effects.push({ type: 'ring', x: other.cx, y: other.cy, r: 0, max: sk.radius || 150, life: 460, maxLife: 460, color: sk.color });
+    effects.push({ type: 'spark', x: f.cx, y: f.cy, color: sk.color, life: 260, maxLife: 260 });
+    const dist = Math.hypot(other.cx - f.cx, other.cy - f.cy);
+    if (dist < (sk.radius || 150) + other.w / 2) {
+      other.takeDamage(sk.damage, Math.sign(other.cx - f.cx) || f.facing, true, sk.name);
       spawnHitSpark(other.cx, other.cy, sk.color);
     }
   }
@@ -731,6 +1591,36 @@ function trySkill(f, idx) {
 Fighter.prototype.rect = function () { return { x: this.x, y: this.y, w: this.w, h: this.h }; };
 
 function opponent(f) { return players[0] === f ? players[1] : players[0]; }
+
+// 캐릭터 간 몸통 충돌 — 서로 겹치지 않게 밀어내고, 세게 부딪히면 살짝 튕겨냄
+function resolveFighterCollision() {
+  const a = players[0], b = players[1];
+  if (!a || !b) return;
+  if (!rectsOverlap(a.rect(), b.rect())) return;
+
+  const left = a.cx <= b.cx ? a : b;    // 더 왼쪽에 있는 캐릭터
+  const right = a.cx <= b.cx ? b : a;
+  const overlapX = (left.x + left.w) - right.x;
+  const vOverlap = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (overlapX <= 0 || vOverlap <= 10) return;   // 세로로 살짝만 걸치면(머리 위 등) 통과
+
+  const gap = overlapX + 1;                       // 살짝 띄워 완전히 분리
+  const leftAtWall = left.x <= 10.5;
+  const rightAtWall = right.x >= W - 10 - right.w - 0.5;
+  if (leftAtWall && !rightAtWall) {               // 왼쪽이 벽에 붙으면 오른쪽만 밀림
+    right.x += gap;
+  } else if (rightAtWall && !leftAtWall) {        // 오른쪽이 벽에 붙으면 왼쪽만 밀림
+    left.x -= gap;
+  } else {                                        // 평상시엔 서로 절반씩 밀림
+    left.x -= gap / 2;
+    right.x += gap / 2;
+  }
+  left.x = Math.max(10, Math.min(W - 10 - left.w, left.x));
+  right.x = Math.max(10, Math.min(W - 10 - right.w, right.x));
+
+  // 세게 부딪힐 때(넉백으로 밀려와 크게 겹칠 때)만 서로 반대로 튕겨냄 — 걸어서 닿는 정도로는 떨림 방지
+  if (overlapX > 6) { left.kx -= 1.5 * SCALE; right.kx += 1.5 * SCALE; }
+}
 function facingToward(f, o) {
   return (f.facing === 1 && o.cx >= f.cx) || (f.facing === -1 && o.cx <= f.cx);
 }
@@ -743,12 +1633,16 @@ function spawnHitSpark(x, y, color) {
 
 function handleInput(f, dt) {
   if (f.isCPU) { cpuThink(f, dt); return; }
-  const c = f.ctrl;
-  const spd = f.char.speed * (f.slowed ? 0.5 : 1);
   f.vx = 0;
-  if (keys[c.left])  f.vx = -spd;
-  if (keys[c.right]) f.vx =  spd;
-  if (keys[c.jump] && f.onGround) { f.vy = -f.char.jumpPower; f.onGround = false; }
+  if (f.stunned) return;   // 기절: 이동·점프·공격 모두 불가
+  if (f.inHitstun) return; // 근접 피격 경직: 아주 짧게 멈칫(넉백만 적용됨)
+  const c = f.ctrl;
+  const spd = f.char.speed * (f.slowed ? 0.5 : 1) * (f.nearBanner ? 1.35 : 1);
+  if (!f.rooted) {   // 속박 중에는 이동·점프 불가(공격은 가능)
+    if (keys[c.left])  f.vx = -spd;
+    if (keys[c.right]) f.vx =  spd;
+    if (keys[c.jump] && f.onGround) { f.vy = -f.char.jumpPower; f.onGround = false; SFX.jump(); }
+  }
   if (keys[c.basic]) tryBasic(f);
   if (keys[c.s0]) trySkill(f, 0);
   if (keys[c.s1]) trySkill(f, 1);
@@ -761,18 +1655,22 @@ function cpuThink(f, dt) {
   const o = opponent(f);
   const dist = o.cx - f.cx;
   const adist = Math.abs(dist);
-  const spd = f.char.speed * (f.slowed ? 0.5 : 1) * d.speed;
+  const spd = f.char.speed * (f.slowed ? 0.5 : 1) * d.speed * (f.nearBanner ? 1.35 : 1);
   f.vx = 0;
   f.aiTimer -= dt;
+  if (f.stunned) return;   // 기절: 이동·행동 불가
+  if (f.inHitstun) return; // 근접 피격 경직: 아주 짧게 멈칫
 
-  // 선호 거리 유지(난이도별)
-  if (adist > d.keepMax) f.vx = Math.sign(dist) * spd;
-  else if (adist < d.keepMin) f.vx = -Math.sign(dist) * spd;
+  // 선호 거리 유지(난이도별) — 속박 중에는 이동 불가
+  if (!f.rooted) {
+    if (adist > d.keepMax) f.vx = Math.sign(dist) * spd;
+    else if (adist < d.keepMin) f.vx = -Math.sign(dist) * spd;
+  }
 
   // 반응 주기마다 점프/스킬을 결정 (reactMin이 작을수록 반응이 빠름)
   if (f.aiTimer <= 0) {
     f.aiTimer = d.reactMin + Math.random() * (d.reactMax - d.reactMin);
-    if (Math.random() < d.jumpChance && f.onGround) { f.vy = -f.char.jumpPower; f.onGround = false; }
+    if (!f.rooted && Math.random() < d.jumpChance && f.onGround) { f.vy = -f.char.jumpPower; f.onGround = false; }
     // 상황에 맞는 스킬을 skillChance 확률로 사용
     if (adist > 120 && f.cd.s0 <= 0 && Math.random() < d.skillChance) trySkill(f, 0);
     else if (adist < 170 && f.cd.s1 <= 0 && Math.random() < d.skillChance) trySkill(f, 1);
@@ -793,7 +1691,33 @@ function updateFighter(f, dt) {
     f.mana = Math.min(f.maxMana, f.mana + f.manaRegen);
   }
   if (f.hitFlash > 0) f.hitFlash -= dt;
-  if (f.attackAnim > 0) f.attackAnim -= dt;
+  // 히트스턴(근접 피격 정지) 중에는 공격/스킬 모션을 멈춰, 스킬 쓰던 자세가 그대로 보이게 유지
+  if (f.attackAnim > 0 && !f.inHitstun) f.attackAnim -= dt;
+
+  // 독(도트) 피해 — 일정 시간 동안 주기적으로 체력 감소
+  if (performance.now() < f.dotUntil) {
+    f.dotTick += dt;
+    while (f.dotTick >= 500) { f.dotTick -= 500; f.hp = Math.max(0, f.hp - f.dotDmg); if (f.dotDmg > 0) f.lastHitBy = f.dotName || '독'; f.hitFlash = 80; spawnHitSpark(f.cx, f.cy - 6, '#a3e635'); }
+  }
+  // 재생(힐오버타임) — 일정 시간 동안 주기적으로 체력 회복
+  if (performance.now() < f.regenUntil) {
+    f.regenTick += dt;
+    while (f.regenTick >= 500) { f.regenTick -= 500; f.heal(f.regenAmt); }
+  }
+  // 생명 흡수(도트) — 상대 체력을 깎아 시전자를 회복
+  if (performance.now() < f.leechUntil) {
+    f.leechTick += dt;
+    while (f.leechTick >= 500) {
+      f.leechTick -= 500;
+      f.hp = Math.max(0, f.hp - f.leechDmg);
+      if (f.leechDmg > 0) f.lastHitBy = f.leechName || '생명 흡수';
+      f.hitFlash = 80; spawnHitSpark(f.cx, f.cy - 6, '#8e44ad');
+      const src = players[f.leechSrc === 'p1' ? 0 : 1];
+      if (src) src.heal(f.leechDmg);
+    }
+  }
+  // 아군 군기(왕의 군기) 범위 안이면 이번 프레임 버프
+  f.nearBanner = banners.some(b => b.owner === f.side && Math.abs(b.x - f.cx) < b.radius);
 
   handleInput(f, dt);
 
@@ -801,25 +1725,29 @@ function updateFighter(f, dt) {
   const o = opponent(f);
   if (f.attackAnim <= 0) f.facing = o.cx >= f.cx ? 1 : -1;
 
-  const structs = mapStructures();
+  // noClip 캐릭터(팬텀)는 구조물을 통과 — 바닥/화면 경계만 적용
+  // 그 외에는 맵 구조물 + 동적 장벽(암벽)과 충돌
+  const structs = f.char.noClip ? [] : mapStructures().concat(walls);
 
   // 원웨이 여부: 명시값 우선, 없으면 얇은 것(≤20)은 통과 가능한 발판으로 취급
   const isOneway = (s) => (s.oneway != null ? s.oneway : s.h <= 20);
 
-  // 수평 이동 + 구조물 옆면 충돌(원웨이 발판은 옆면 통과)
-  f.x += f.vx;
+  // 수평 이동 + 구조물 옆면 충돌(원웨이 발판은 옆면 통과) — 입력 이동 + 외부 넉백
+  const mvx = f.vx + f.kx;
+  f.x += mvx;
   for (const s of structs) {
     if (isOneway(s)) continue;
     if (rectsOverlap(f.rect(), s)) {
       // 세로로 충분히 겹칠 때만(위에 서 있는 경우 제외) 옆에서 막음
       const vOverlap = Math.min(f.y + f.h, s.y + s.h) - Math.max(f.y, s.y);
       if (vOverlap > 8) {
-        if (f.vx > 0) f.x = s.x - f.w;
-        else if (f.vx < 0) f.x = s.x + s.w;
+        if (mvx > 0) f.x = s.x - f.w;
+        else if (mvx < 0) f.x = s.x + s.w;
       }
     }
   }
   f.x = Math.max(10, Math.min(W - 10 - f.w, f.x));  // 화면 경계
+  f.kx *= 0.85;                                     // 넉백 감쇠
 
   // 수직 이동 + 구조물 윗면 착지 / 아랫면 충돌
   const prevBottom = f.y + f.h;
@@ -841,6 +1769,18 @@ function updateFighter(f, dt) {
   if (f.onGround) f.vx *= 0.8;
 }
 
+// 발사체 명중 처리 — 피해 + 부가효과(둔화·밀어냄·띄움·흡혈)
+function applyProjHit(p, target) {
+  const dir = Math.sign(p.vx) || 1;
+  target.takeDamage(p.damage, dir, true, p.srcName || '원거리 공격', false);
+  if (p.slow) target.slowUntil = performance.now() + p.slow;
+  if (p.knock) { target.kx = dir * p.knock; target.vy = -5 * SCALE; target.onGround = false; }  // 강하게 밀어냄
+  if (p.lift) { target.vy = -p.lift; target.onGround = false; }                          // 띄움
+  if (p.drain) { const o = players[p.owner === 'p1' ? 0 : 1]; if (o) o.heal(Math.round(p.damage * p.drain)); }  // 흡혈
+  if (p.manaSteal) { const o = players[p.owner === 'p1' ? 0 : 1]; const s = Math.min(p.manaSteal, target.mana); target.mana -= s; if (o) o.mana = Math.min(o.maxMana, o.mana + s); }  // 마나 강탈
+  spawnHitSpark(target.cx, target.cy, p.color);
+}
+
 function updateProjectiles(dt) {
   for (const p of projectiles) {
     p.x += p.vx;
@@ -850,23 +1790,16 @@ function updateProjectiles(dt) {
     const target = players[p.owner === 'p1' ? 1 : 0];
     if (rectsOverlap(p, target.rect())) {
       if (p.pierce) {
-        // 관통: 소멸하지 않고 통과. 같은 상대를 연타하지 않도록 잠깐 쿨
-        if (!(p.hitCd > 0)) {
-          target.takeDamage(p.damage, Math.sign(p.vx));
-          if (p.slow) target.slowUntil = performance.now() + p.slow;
-          spawnHitSpark(target.cx, target.cy, p.color);
-          p.hitCd = 300;
-        }
+        // 관통/다단타: 소멸하지 않고 통과. 같은 상대를 연타하지 않도록 잠깐 쿨
+        if (!(p.hitCd > 0)) { applyProjHit(p, target); p.hitCd = p.hitCdMax || 300; }
       } else {
-        target.takeDamage(p.damage, Math.sign(p.vx) || 1);
-        if (p.slow) target.slowUntil = performance.now() + p.slow;
-        spawnHitSpark(target.cx, target.cy, p.color);
+        applyProjHit(p, target);
         p.life = 0;
       }
     }
-    // 구조물에 막힘(엄폐물)
-    if (p.life > 0) {
-      for (const s of mapStructures()) {
+    // 구조물에 막힘(엄폐물) — phase 발사체(팬텀)는 벽을 통과
+    if (p.life > 0 && !p.phase) {
+      for (const s of mapStructures().concat(walls)) {
         if (rectsOverlap(p, s)) {
           spawnHitSpark(p.x + p.w / 2, p.y + p.h / 2, p.color);
           p.life = 0;
@@ -885,7 +1818,7 @@ function updateTraps(dt) {
     if (t.arm <= 0) {
       const target = players[t.owner === 'p1' ? 1 : 0];
       if (rectsOverlap(t, target.rect())) {
-        target.takeDamage(t.damage, Math.sign(target.cx - (t.x + t.w / 2)) || 1);
+        target.takeDamage(t.damage, Math.sign(target.cx - (t.x + t.w / 2)) || 1, true, t.srcName || '함정', false);
         if (t.slow) target.slowUntil = performance.now() + t.slow;
         effects.push({ type: 'ring', x: t.x + t.w / 2, y: t.y, r: 0, max: 80, life: 320, maxLife: 320, color: t.color });
         t.life = 0;
@@ -895,10 +1828,121 @@ function updateTraps(dt) {
   traps = traps.filter(t => t.life > 0);
 }
 
+function updateWalls(dt) {
+  for (const wl of walls) wl.life -= dt;
+  walls = walls.filter(wl => wl.life > 0);
+}
+
+// 소환수 발사(포탑·원거리 소환수)
+function minionShoot(m, foe) {
+  const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+  const dir = Math.sign(foe.cx - cx) || 1;
+  projectiles.push({ owner: m.owner, x: dir === 1 ? m.x + m.w : m.x - m.projW, y: cy - m.projH / 2,
+    w: m.projW, h: m.projH, vx: dir * m.projSpeed, damage: m.dmg, color: m.color, srcName: m.srcName || '소환수', life: 2000, phase: false });
+}
+
+function updateMinions(dt) {
+  for (const m of minions) {
+    m.life -= dt;
+    if (m.atkCd > 0) m.atkCd -= dt;
+    const foe = players[m.owner === 'p1' ? 1 : 0];
+    if (!foe) continue;
+
+    // 중력/착지
+    m.vy += GRAVITY; m.y += m.vy;
+    if (m.y + m.h >= GROUND_Y) { m.y = GROUND_Y - m.h; m.vy = 0; m.onGround = true; }
+
+    const mcx = m.x + m.w / 2;
+    const dir = Math.sign(foe.cx - mcx) || 1;
+    const dist = Math.abs(foe.cx - mcx);
+
+    if (m.kind === 'turret') {
+      // 고정 포탑: 제자리에서 상대에게 자동 발사
+      if (m.atkCd <= 0) { minionShoot(m, foe); m.atkCd = m.shootRate; }
+    } else {
+      // 근접 소환수: 상대에게 접근 후 몸이 닿아야만 타격
+      if (dist > m.reach - 6) { m.x += dir * m.moveSpeed; m.x = Math.max(10, Math.min(W - 10 - m.w, m.x)); }
+      if (m.atkCd <= 0 && rectsOverlap({ x: m.x, y: m.y, w: m.w, h: m.h }, foe.rect())) {
+        foe.takeDamage(m.dmg, dir, true, m.srcName || '소환수'); spawnHitSpark(foe.cx, foe.cy, m.color); m.atkCd = m.atkRate;
+      }
+    }
+  }
+  minions = minions.filter(m => m.life > 0);
+}
+
+function updateBanners(dt) {
+  const now = performance.now();
+  for (const b of banners) {
+    b.life -= dt;
+    const foe = players[b.owner === 'p1' ? 1 : 0];   // 범위 내 적은 지속 둔화
+    if (foe && Math.abs(b.x - foe.cx) < b.radius) foe.slowUntil = now + 220;
+  }
+  banners = banners.filter(b => b.life > 0);
+}
+
 function updateEffects(dt) {
+  const now = performance.now();
   for (const e of effects) {
     e.life -= dt;
     if (e.type === 'ring') e.r = e.max * (1 - e.life / e.maxLife);
+
+    // 지속형 신규 효과 — 전투 중에만 피해 적용
+    if (phase === 'fight' && players.length === 2) {
+      const target = players[e.owner === 'p1' ? 1 : 0];
+
+      if (e.type === 'field') {
+        // 룬 지대: 장판 안에 있으면 주기마다 피해+둔화
+        e.tickCd -= dt;
+        if (e.tickCd <= 0 && rectsOverlap(e, target.rect())) {
+          target.takeDamage(e.damage, Math.sign(target.cx - (e.x + e.w / 2)) || 1, true, e.srcName || '장판', false);
+          if (e.slow) target.slowUntil = now + e.slow;
+          spawnHitSpark(target.cx, target.cy, e.color);
+          e.tickCd = e.tick;
+        }
+      } else if (e.type === 'orbit') {
+        // 비전 오브: 시전자 주위를 돌며 접촉 시 주기 피해
+        e.angle += dt * 0.006;
+        if (e.tickCd > 0) e.tickCd -= dt;
+        const owner = players[e.owner === 'p1' ? 0 : 1];
+        if (e.tickCd <= 0) {
+          for (let i = 0; i < e.count; i++) {
+            const ang = e.angle + (Math.PI * 2 / e.count) * i;
+            const ox = owner.cx + Math.cos(ang) * e.radius;
+            const oy = owner.cy + Math.sin(ang) * e.radius;
+            if (Math.hypot(target.cx - ox, target.cy - oy) < 16 + target.w / 2) {
+              target.takeDamage(e.damage, Math.sign(target.cx - owner.cx) || 1, true, e.srcName || '오브', false);
+              spawnHitSpark(target.cx, target.cy, e.color);
+              e.tickCd = e.tick;
+              break;
+            }
+          }
+        }
+      } else if (e.type === 'blackhole') {
+        // 특이점: 범위 내 상대를 중심으로 끌어당기고, 소멸 시 폭발 피해
+        const dx = e.x - target.cx;
+        if (Math.abs(dx) < e.radius) {
+          target.x += Math.sign(dx) * e.pull;
+          target.x = Math.max(10, Math.min(W - 10 - target.w, target.x));
+        }
+        if (e.burst && e.life <= 0) {
+          e.burst = false;
+          if (Math.abs(e.x - target.cx) < e.radius) {
+            target.takeDamage(e.damage, Math.sign(target.cx - e.x) || 1, true, e.srcName || '스킬', false);
+            spawnHitSpark(target.cx, target.cy, e.color);
+          }
+          effects.push({ type: 'ring', x: e.x, y: e.y, r: 0, max: e.radius, life: 360, maxLife: 360, color: e.color });
+        }
+      } else if (e.type === 'smite') {
+        // 천벌: 예고 시간이 끝나는 순간 낙뢰 — 상대가 기둥 위에 있으면 명중
+        if (!e.struck && e.life <= e.flash) {
+          e.struck = true;
+          if (Math.abs(target.cx - e.x) < e.w / 2 + target.w / 2) {
+            target.takeDamage(e.damage, Math.sign(target.cx - e.x) || 1, true, e.srcName || '스킬', false);
+            spawnHitSpark(target.cx, target.cy, e.color);
+          }
+        }
+      }
+    }
   }
   effects = effects.filter(e => e.life > 0);
 }
@@ -955,6 +1999,34 @@ function draw() {
   // 배경(맵)
   drawBackground(MAPS[currentMap]);
 
+  // 동적 장벽(테라의 암벽) — 사라지기 직전에는 서서히 투명해짐
+  for (const wl of walls) {
+    ctx.globalAlpha = wl.life < 600 ? Math.max(0, wl.life / 600) : 1;
+    ctx.fillStyle = wl.color;
+    roundRect(wl.x, wl.y, wl.w, wl.h, 6); ctx.fill();
+    ctx.fillStyle = lighten(wl.color);
+    ctx.fillRect(wl.x + 3, wl.y + 2, wl.w - 6, 4);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2;
+    roundRect(wl.x, wl.y, wl.w, wl.h, 6); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 군기(왕의 군기) — 범위 오라 + 깃대
+  for (const b of banners) {
+    const fade = b.life < 600 ? Math.max(0, b.life / 600) : 1;
+    ctx.globalAlpha = 0.07 * fade;
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(b.x, GROUND_Y - 18, b.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = b.color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(b.x, GROUND_Y); ctx.lineTo(b.x, GROUND_Y - 72); ctx.stroke();
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.moveTo(b.x, GROUND_Y - 72); ctx.lineTo(b.x + 34, GROUND_Y - 64); ctx.lineTo(b.x, GROUND_Y - 50);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   // 함정(바닥)
   for (const t of traps) {
     const blink = t.arm <= 0 && Math.floor(performance.now() / 250) % 2 === 0;
@@ -972,6 +2044,24 @@ function draw() {
     roundRect(p.x, p.y, p.w, p.h, 5); ctx.fill();
     ctx.shadowBlur = 0;
   }
+  // 소환수(근위 기사·야수·포탑·골렘)
+  for (const m of minions) {
+    // 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(m.x + m.w / 2, GROUND_Y + 3, m.w * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    // 몸체
+    ctx.fillStyle = m.color; ctx.shadowColor = m.color; ctx.shadowBlur = 8;
+    roundRect(m.x, m.y, m.w, m.h, 6); ctx.fill(); ctx.shadowBlur = 0;
+    // 소유자 테두리(1P 파랑 / 2P 빨강)
+    ctx.strokeStyle = m.owner === 'p1' ? '#6ea8ff' : '#ff8a8a'; ctx.lineWidth = 2;
+    roundRect(m.x, m.y, m.w, m.h, 6); ctx.stroke();
+    // 포탑은 위에 총구 점 표시
+    if (m.kind === 'turret') {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(m.x + m.w / 2, m.y + 8, 3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
   // 파이터
   if (players.length) { drawFighter(players[0]); drawFighter(players[1]); }
 
@@ -1048,6 +2138,65 @@ function drawFighter(f) {
     ctx.setLineDash([]);
   }
 
+  // 속박(거품·지진) 표시 — 하늘색 물거품 링
+  if (f.rooted) {
+    ctx.strokeStyle = 'rgba(120,200,255,0.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,200,255,0.12)';
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 6, 0, Math.PI * 2); ctx.fill();
+  }
+  // 독(도트) 표시 — 초록 점선 링
+  if (performance.now() < f.dotUntil) {
+    ctx.strokeStyle = '#a3e635'; ctx.lineWidth = 3;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // 재생 표시 — 머리 위 초록 '+'
+  if (performance.now() < f.regenUntil) {
+    ctx.fillStyle = '#7bed57'; ctx.font = 'bold 16px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('+', f.cx, f.cy - r - 6); ctx.textAlign = 'left';
+  }
+  // 가시 갑옷 표시 — 몸통 둘레의 가시
+  if (performance.now() < f.thornsUntil) {
+    ctx.strokeStyle = '#4caf50'; ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 / 8) * i;
+      ctx.beginPath();
+      ctx.moveTo(f.cx + Math.cos(a) * (r + 3), f.cy + Math.sin(a) * (r + 3));
+      ctx.lineTo(f.cx + Math.cos(a) * (r + 10), f.cy + Math.sin(a) * (r + 10));
+      ctx.stroke();
+    }
+  }
+  // 무적 표시 — 금빛 이중 링 + 발광
+  if (f.invulnerable) {
+    ctx.strokeStyle = 'rgba(255,230,120,0.95)'; ctx.lineWidth = 5;
+    ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  // 저주 표시 — 자주색 아래 화살표 링
+  if (performance.now() < f.curseUntil) {
+    ctx.strokeStyle = '#9b59d0'; ctx.lineWidth = 3; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 5, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 생명 흡수 표시 — 어두운 보라 점선 링
+  if (performance.now() < f.leechUntil) {
+    ctx.strokeStyle = '#8e44ad'; ctx.lineWidth = 3; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(f.cx, f.cy, r + 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 기절 표시 — 머리 위에서 도는 별
+  if (f.stunned) {
+    const t = performance.now() / 200;
+    ctx.fillStyle = '#ffd94a';
+    for (let i = 0; i < 3; i++) {
+      const a = t + (Math.PI * 2 / 3) * i;
+      ctx.beginPath();
+      ctx.arc(f.cx + Math.cos(a) * 16, f.cy - r - 8 + Math.sin(a) * 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // 눈(방향 표시)
   ctx.fillStyle = '#12141c';
   const eyeX = f.cx + f.facing * r * 0.42;
@@ -1087,6 +2236,104 @@ function drawEffect(e) {
     const th = e.thickness * (0.4 + 0.6 * e.life / e.maxLife);
     ctx.fillRect(x, e.y - th / 2, e.len, th);
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  } else if (e.type === 'field') {
+    // 룬 지대: 반투명 장판 + 떠오르는 룬 파티클
+    const a = Math.max(0, Math.min(1, e.life / e.maxLife));
+    ctx.globalAlpha = 0.16 + 0.12 * a;
+    ctx.fillStyle = e.color;
+    roundRect(e.x, e.y, e.w, e.h, 8); ctx.fill();
+    ctx.globalAlpha = 0.55 * a;
+    ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+    roundRect(e.x, e.y, e.w, e.h, 8); ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = e.color;
+    const tf = performance.now() / 300;
+    for (let i = 0; i < 5; i++) {
+      const px = e.x + ((i * 41 + tf * 22) % e.w);
+      const py = e.y + e.h - ((tf * 34 + i * 27) % e.h);
+      ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (e.type === 'orbit') {
+    // 비전 오브: 시전자 주위를 도는 발광 구체
+    if (players.length < 2) return;
+    const owner = players[e.owner === 'p1' ? 0 : 1];
+    ctx.globalAlpha = Math.max(0, Math.min(1, e.life / e.maxLife));
+    ctx.fillStyle = e.color; ctx.shadowColor = e.color; ctx.shadowBlur = 14;
+    for (let i = 0; i < e.count; i++) {
+      const ang = e.angle + (Math.PI * 2 / e.count) * i;
+      const ox = owner.cx + Math.cos(ang) * e.radius;
+      const oy = owner.cy + Math.sin(ang) * e.radius;
+      ctx.beginPath(); ctx.arc(ox, oy, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  } else if (e.type === 'blackhole') {
+    // 특이점: 소용돌이 링 + 어두운 코어
+    const a = Math.max(0, Math.min(1, e.life / e.maxLife));
+    const pr = e.radius * (0.85 + 0.15 * Math.sin(performance.now() / 120));
+    ctx.globalAlpha = 0.5 * a;
+    ctx.strokeStyle = e.color; ctx.lineWidth = 3;
+    for (let k = 1; k <= 3; k++) {
+      ctx.beginPath(); ctx.arc(e.x, e.y, pr * k / 3, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#12141c';
+    ctx.beginPath(); ctx.arc(e.x, e.y, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(e.x, e.y, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else if (e.type === 'chain') {
+    // 전격 사슬: 지그재그 번개 줄기
+    ctx.globalAlpha = Math.max(0, e.life / e.maxLife);
+    ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+    ctx.shadowColor = e.color; ctx.shadowBlur = 14;
+    const ex = e.x + e.dir * e.len;
+    ctx.beginPath(); ctx.moveTo(e.x, e.y);
+    const seg = 8;
+    for (let i = 1; i <= seg; i++) {
+      const t = i / seg;
+      const jx = e.x + (ex - e.x) * t;
+      const jy = e.y + (i % 2 === 0 ? -10 : 10) * (1 - t);
+      ctx.lineTo(jx, jy);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  } else if (e.type === 'pillar') {
+    // 융기/암벽 솟아오름: 바닥에서 위로 자라나는 기둥
+    const p = 1 - e.life / e.maxLife;   // 0→1 진행
+    ctx.globalAlpha = Math.max(0, e.life / e.maxLife) * 0.85;
+    ctx.fillStyle = e.color;
+    ctx.shadowColor = e.color; ctx.shadowBlur = 12;
+    const h = e.h * Math.min(1, p * 2.2);
+    roundRect(e.x, GROUND_Y - h, e.w, h, 6); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  } else if (e.type === 'quake') {
+    // 지진: 바닥을 따라 퍼지는 충격선 + 튀는 흙먼지
+    ctx.globalAlpha = Math.max(0, e.life / e.maxLife);
+    const spread = e.max * (1 - e.life / e.maxLife);
+    ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(e.x - spread, GROUND_Y); ctx.lineTo(e.x + spread, GROUND_Y); ctx.stroke();
+    ctx.fillStyle = e.color;
+    for (let i = 0; i < 7; i++) {
+      const dx = (Math.random() - 0.5) * spread * 2;
+      ctx.fillRect(e.x + dx, GROUND_Y - Math.random() * 22, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  } else if (e.type === 'smite') {
+    if (!e.struck) {
+      // 예고: 바닥에 깜빡이는 표적 마커
+      ctx.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(performance.now() / 70));
+      ctx.strokeStyle = e.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(e.x, GROUND_Y - 4, e.w / 2, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(e.x, GROUND_Y - 4 - 40); ctx.lineTo(e.x, GROUND_Y - 4); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      // 낙뢰: 하늘에서 내리꽂는 빛기둥
+      ctx.globalAlpha = Math.max(0, e.life / e.flash);
+      ctx.fillStyle = e.color; ctx.shadowColor = e.color; ctx.shadowBlur = 26;
+      ctx.fillRect(e.x - e.w / 2, 0, e.w, GROUND_Y);
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
   } else if (e.type === 'spin') {
     // 회전하는 칼날 호(弧) 2개
     const t = 1 - e.life / e.maxLife;   // 0→1 진행
@@ -1115,7 +2362,7 @@ function drawHUD() {
   drawSkillIcons(players[0], 30, 66, false);
   drawSkillIcons(players[1], W - 30, 66, true);
 
-  // 라운드 점수(가운데 원)
+  // 라운드 점수(가운데)
   ctx.textAlign = 'center';
   ctx.font = 'bold 20px Segoe UI';
   ctx.fillStyle = '#fff';
@@ -1123,6 +2370,14 @@ function drawHUD() {
   ctx.font = '12px Segoe UI'; ctx.fillStyle = '#9aa0b5';
   const sub = gameMode === 'cpu' ? `ROUND ${roundNo} · 2선승 · 난이도 ${players[1].diff.label}` : `ROUND ${roundNo} · 2선승`;
   ctx.fillText(sub, W / 2, 58);
+
+  // 제한시간(가운데 위) — m:ss, 10초 이하면 빨간 강조
+  const secLeft = Math.ceil(roundTimeLeft / 1000);
+  const mm = Math.floor(secLeft / 60), ss = secLeft % 60;
+  const urgent = roundTimeLeft <= 10000;
+  ctx.font = 'bold 18px Segoe UI';
+  ctx.fillStyle = urgent ? '#ff5252' : '#ffe066';
+  ctx.fillText(`${mm}:${String(ss).padStart(2, '0')}`, W / 2, 74);
   ctx.textAlign = 'left';
 }
 
@@ -1232,15 +2487,28 @@ function loop(now) {
   if (phase === 'fight') {
     updateFighter(players[0], dt);
     updateFighter(players[1], dt);
+    resolveFighterCollision();   // 두 캐릭터가 겹치지 않게 분리 + 충돌 시 밀어냄
     updateProjectiles(dt);
     updateTraps(dt);
+    updateWalls(dt);
+    updateMinions(dt);
+    updateBanners(dt);
     updateEffects(dt);
+
+    // 제한시간 카운트다운 (라운드 시작 배너 동안은 감소 보류)
+    if (!(roundBanner && now < roundBanner.until)) {
+      roundTimeLeft = Math.max(0, roundTimeLeft - dt);
+    }
 
     // 승패 판정 (배너 표시 중에는 판정 보류)
     if (!(roundBanner && now < roundBanner.until)) {
       if (players[0].hp <= 0 || players[1].hp <= 0) {
         const winner = players[0].hp <= 0 ? 'p2' : 'p1';
         endRound(winner);
+      } else if (roundTimeLeft <= 0) {
+        // 시간 초과 — 체력이 더 많은 쪽 승리(같으면 무승부)
+        const h1 = players[0].hp, h2 = players[1].hp;
+        endRound(h1 > h2 ? 'p1' : (h2 > h1 ? 'p2' : 'draw'));
       }
     }
   } else {
